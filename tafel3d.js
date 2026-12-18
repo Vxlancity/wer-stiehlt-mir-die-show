@@ -2,7 +2,8 @@
 // Zeigt eine aufgeräumte Studio-Karte: Tanzfläche mit Mittelgang, Bühne mit
 // LED-Wand, Lautsprechern und Lichtkette. Die Kamera fährt in 3D heran und
 // schwenkt über die Bühne. Alle Figuren erscheinen sortiert nacheinander
-// (Moderator in der Mitte, dann Kandidaten, dann Zuschauer) und jubeln.
+// (Moderator in der Mitte, dann Kandidaten, dann Zuschauer). Jubeln tun sie
+// nur, wenn es etwas zu feiern gibt – am Ende des Finales jubelt die Sieger-Seite.
 // Die Szene läuft endlos: Die Kamera fährt einmal heran und schwenkt danach
 // ruhig hin und zurück. Neue Figuren erscheinen nach und nach, ohne dass die
 // Show neu startet – so zeigt der Zuschauer-Modus dauerhaft die 3D-Karte.
@@ -121,8 +122,10 @@ function layout(players) {
 }
 
 // ---------- 3D-Show starten; liefert eine Stop-Funktion ----------
-export function startTafelShow(canvas, players) {
+export function startTafelShow(canvas, players, mood) {
   const ctx = canvas.getContext("2d");
+  const cleanMood = (m) => (m === "student-win" || m === "teacher-win" ? m : "idle");
+  let moodState = cleanMood(mood);
   let list = layout(players || []);
   const n0 = list.length;
   const step0 = Math.min(0.28, 3.2 / Math.max(1, n0));
@@ -222,6 +225,10 @@ export function startTafelShow(canvas, players) {
     });
     list = next;
     updateBadge();
+  }
+  // Jubel-Stimmung: "idle" (ruhig), "student-win" (die Klasse jubelt) oder "teacher-win" (nur der Moderator jubelt).
+  function setMood(nextMood) {
+    moodState = cleanMood(nextMood);
   }
 
   function frame(now) {
@@ -376,7 +383,7 @@ export function startTafelShow(canvas, players) {
       addPoly(rectXY(cx - 0.16, 6.45, cx + 0.16, 6.77, -5.45), beacon, 2, false);
     }
 
-    // --- Figuren: erscheinen sortiert nacheinander und jubeln ---
+    // --- Figuren: erscheinen sortiert nacheinander; Jubel nur für die Sieger-Seite ---
     for (let i = 0; i < list.length; i++) {
       const P = list[i];
       const tau = t - appearAt[i];
@@ -387,9 +394,12 @@ export function startTafelShow(canvas, players) {
       const pxUnit = focal / foot.z;
       const kIn = clamp01(tau / 0.45);
       const sc = kIn >= 1 ? 1 : Math.max(0.02, popScale(kIn));
-      const cheer = clamp01((tau - 0.45) / 0.45);
+      // Jubeln nur, wenn die eigene Seite gewonnen hat; sonst stehen die Figuren ruhig da.
+      const cheerSide = moodState === "student-win" ? P.p.role !== "teacher" : moodState === "teacher-win" ? P.p.role === "teacher" : false;
+      const cheer = cheerSide ? clamp01((tau - 0.45) / 0.45) : 0;
       const wave = Math.sin(t * 3.6 + i * 0.55);
-      const jump = cheer * Math.abs(wave) * 0.3;
+      const idle = Math.abs(Math.sin(t * 1.5 + i * 0.7)) * 0.035;
+      const jump = cheer * Math.abs(wave) * 0.3 + idle * (1 - cheer);
       const tilt = cheer * Math.sin(t * 3.6 + i * 0.55 + 1.1) * 0.06;
       const up = cheer > 0 && Math.sin(t * 7.4 + i * 1.15) > -0.15;
       const img = sprite(P.p.avatar, P.p.role, up);
@@ -397,7 +407,7 @@ export function startTafelShow(canvas, players) {
       const hpx = P.hgt * pxUnit * sc;
       const wpx = hpx * (img.width / img.height);
       const lift = jump * pxUnit;
-      const spark = tau < 0.6 ? tau / 0.6 : -1;
+      const spark = cheerSide && tau < 0.6 ? tau / 0.6 : -1;
       const sx = fp.x, sy = fp.y;
       objs.push({
         layer: 3,
@@ -432,8 +442,9 @@ export function startTafelShow(canvas, players) {
       });
     }
 
-    // --- Konfetti über der Bühne ---
-    for (let i = 0; i < confetti.length; i++) {
+    // --- Konfetti nur beim Jubeln über der Bühne ---
+    const confettiOn = moodState !== "idle";
+    for (let i = 0; confettiOn && i < confetti.length; i++) {
       const c = confetti[i];
       const y = 6.9 - ((t * c.speed + c.phase * 7.2) % 7.2);
       const x = c.x + Math.sin(t * 1.6 + c.wob) * 0.4;
@@ -486,6 +497,7 @@ export function startTafelShow(canvas, players) {
   raf = requestAnimationFrame(frame);
   return {
     setPlayers,
+    setMood,
     stop() {
       stopped = true;
       cancelAnimationFrame(raf);
