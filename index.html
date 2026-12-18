@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#070812">
+<meta name="description" content="Wer stiehlt mir die Show? – Das Live-Quiz fürs Klassenzimmer: Lehrer moderieren, Schüler tippen um die Wette, im Finale fallen die Münzen. Läuft direkt im Browser, ohne Anmeldung.">
+<title>Wer stiehlt mir die Show? – Das Klassenzimmer-Quiz</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20x1='0'%20y1='0'%20x2='1'%20y2='1'%3E%3Cstop%20offset='0'%20stop-color='%23ffd45a'/%3E%3Cstop%20offset='1'%20stop-color='%23ff9d3f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width='64'%20height='64'%20rx='16'%20fill='%230b0c1c'/%3E%3Ccircle%20cx='32'%20cy='32'%20r='19'%20fill='url(%23g)'/%3E%3Cpath%20d='M27%2023v9.5L24%2026l-2.5%206.5L25%2037v4h14v-4l3.5-4.5L40%2026l-3%206.5V23z'%20fill='%231a1206'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div class="app">
+  <header class="brand">
+    <p class="brand-kicker"><span class="kicker-dot" aria-hidden="true"></span>Klassenzimmer-Show · 30 Plätze · Live im Browser</p>
+    <h1 class="brand-title">Wer stiehlt <em>mir</em> die Show?</h1>
+    <p class="brand-sub">Ein Quiz-Studio fürs Klassenzimmer: Lehrer moderieren, Schüler tippen um die Wette – und im Finale entscheidet eine Münze, wem die Show gehört.</p>
+    <div class="brand-chips" aria-hidden="true">
+      <span class="pill">Bis zu 30 Spieler</span>
+      <span class="pill">Kein Login</span>
+      <span class="pill">3D-Bühne</span>
+      <span class="pill">Münzen-Finale</span>
+    </div>
+  </header>
+
+  <section id="landing" class="view">
+    <div class="landing-grid">
+      <section class="card landing-card host-card">
+        <div class="card-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="3.5"/><path d="M10 9.2v5.6l4.8-2.8z" fill="currentColor" stroke="none"/></svg>
+        </div>
+        <span class="card-stamp">Für den Host</span>
+        <h2>Show starten</h2>
+        <p class="card-text">Du bist Show-Leitung: Du wählst die Kategorien, teilst die Rollen zu und startest die Sendung. Du entscheidest auch, ob du selbst als Moderator mitspielst.</p>
+        <ul class="facts">
+          <li>Bis zu 30 Spieler – Zuschauer schauen extra zu</li>
+          <li>Beitritt per Code oder Link</li>
+          <li>30 Pixel-Figuren für die 3D-Bühne</li>
+          <li>Die leichten Fünf · 3 Kategorien · Münzen-Finale</li>
+        </ul>
+        <button id="btnCreate" class="btn primary big" type="button">Show als Host erstellen</button>
+        <p class="hint center">Dein Browser ist das Studio – der Host-Tab bleibt einfach geöffnet.</p>
+      </section>
+
+      <section class="card landing-card join-card">
+        <div class="card-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14"/><path d="M3.5 12H14"/><path d="m10 8 4 4-4 4"/></svg>
+        </div>
+        <span class="card-stamp">Für Kandidaten &amp; Zuschauer</span>
+        <h2>Show beitreten</h2>
+        <form id="joinForm" novalidate autocomplete="off">
+          <label class="field-label" for="joinCode">Beitrittscode</label>
+          <input id="joinCode" class="input code-input" type="text" maxlength="5" placeholder="K7M3Q" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+          <label class="field-label" for="joinName">Dein Name</label>
+          <input id="joinName" class="input" type="text" maxlength="16" placeholder="z. B. Mia" autocomplete="off" required>
+          <div id="joinError" class="form-error" role="alert"></div>
+          <button type="submit" id="btnJoin" class="btn primary big">Beitreten</button>
+        </form>
+        <p class="hint">Deine Rolle (Kandidat, Moderator oder Zuschauer) bekommst du vom Host. Warte dann in der Lobby, bis die Show startet.</p>
+      </section>
+    </div>
+
+    <div class="flow" aria-label="So läuft die Show">
+      <div class="flow-step">
+        <span class="flow-num">01</span>
+        <div><strong>Code teilen</strong><p>Der Host erstellt die Show und schickt Code oder Link an die Klasse.</p></div>
+      </div>
+      <div class="flow-step">
+        <span class="flow-num">02</span>
+        <div><strong>Rollen verteilen</strong><p>Kandidat, Moderator oder Zuschauer – der Host entscheidet in der Lobby.</p></div>
+      </div>
+      <div class="flow-step">
+        <span class="flow-num">03</span>
+        <div><strong>Antworten tippen</strong><p>Kein Multiple Choice: Jede Antwort wird eingetippt. Schätzfragen bringen bis zu 500 Punkte.</p></div>
+      </div>
+      <div class="flow-step">
+        <span class="flow-num">04</span>
+        <div><strong>Finale &amp; 3D-Bühne</strong><p>Der beste Kandidat fordert den Moderator heraus. Auf der Live-Tafel läuft die 3D-Show.</p></div>
+      </div>
+    </div>
+
+    <p class="footer-note">Läuft komplett im Browser: Der Host-Tab ist das Studio, alle anderen verbinden sich live dazu. Jede richtige Antwort gibt 100 Punkte, Schätzfragen bis 500. Im Finale „Münzen oder nicht“ setzt du Münzen, um die Antwort des Lehrers anzuzweifeln.</p>
+  </section>
+
+  <section id="room" class="view hidden">
+    <div id="roomHeader" class="room-header"></div>
+    <div id="hostPanel" class="hidden"></div>
+    <div id="playerPanel" class="hidden"></div>
+  </section>
+
+  <section id="tafelWrap" class="tafel-wrap hidden" aria-label="Live-Tafel">
+    <div class="tafel-frame">
+      <div class="tafel-bar"><span>Live-Tafel</span><span id="tafelStage"></span></div>
+      <div id="tafel" class="tafel-screen"></div>
+    </div>
+  </section>
+</div>
+
+<div id="ladeOverlay" class="lade-overlay hidden" role="status" aria-live="polite">
+  <div class="lade-box">
+    <div class="lade-lights" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    <p class="lade-kicker">Wer stiehlt mir die Show?</p>
+    <h2 id="ladeTitel">Bühne wird vorbereitet …</h2>
+    <p id="ladeSub" class="lade-sub"></p>
+    <div class="lade-loading"><span class="spinner"></span><span>Einen Moment bitte …</span></div>
+    <div class="lade-fact">
+      <span class="lade-label">Fakt</span>
+      <p id="ladeFact"></p>
+    </div>
+    <div class="lade-fact tip">
+      <span class="lade-label">Tipp</span>
+      <p id="ladeTip"></p>
+    </div>
+  </div>
+</div>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<script type="module" src="./app.js"></script>
+</body>
+</html>
