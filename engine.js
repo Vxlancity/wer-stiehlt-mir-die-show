@@ -188,7 +188,7 @@ export class Room {
     if (this.phase !== "lobby") return fail(409, "Rollen können nur in der Lobby geändert werden.");
     if (!ROLES.includes(role)) return fail(400, "Ungültige Rolle.");
     const settings = this.getSettings();
-    if (playerId === settings.hostPlayerId) return fail(400, "Deinen eigenen Platz steuerst du über „Ich spiele mit“.");
+    if (playerId === settings.hostPlayerId) return fail(400, "Deinen eigenen Platz steuerst du über die Option „Ja, als Moderator“.");
     const players = this.getPlayers();
     const target = players.find((p) => p.id === String(playerId || ""));
     if (!target) return fail(404, "Spieler nicht gefunden.");
@@ -216,7 +216,7 @@ export class Room {
     if (this.phase !== "lobby") return fail(409, "Spieler können nur in der Lobby entfernt werden.");
     const settings = this.getSettings();
     const id = String(playerId || "");
-    if (id === settings.hostPlayerId) return fail(400, "Dich selbst kannst du nicht entfernen. Stelle „Ich spiele mit“ auf Nein.");
+    if (id === settings.hostPlayerId) return fail(400, "Dich selbst kannst du nicht entfernen. Wähle bei „Spielst du selbst mit?“ die Option „Nein, nur Show-Leitung“.");
     const before = this.players.length;
     this.players = this.players.filter((p) => p.id !== id);
     if (this.players.length === before) return fail(404, "Spieler nicht gefunden.");
@@ -247,7 +247,7 @@ export class Room {
     const players = this.getPlayers();
     const moderator = findModerator(players, settings);
     const students = players.filter((p) => p.role === ROLE_STUDENT);
-    if (!moderator) return fail(400, "Bestimme einen Spieler als Moderator (Lehrer) oder schalte „Ich spiele als Moderator mit“ ein.");
+    if (!moderator) return fail(400, "Bestimme einen Spieler als Moderator (Lehrer) oder wähle bei „Spielst du selbst mit?“ die Option „Ja, als Moderator“.");
     if (!students.length) return fail(400, "Teile mindestens einen Spieler als Kandidat ein.");
     const plan = planRounds(settings);
     const now = Date.now();
@@ -559,7 +559,7 @@ export class Room {
     if (this.phase === "lobby") {
       state.canStart = !!(moderator && students.length >= 1);
       state.startHint = !moderator
-        ? "Bestimme einen Spieler als Moderator oder schalte „Ich spiele als Moderator mit“ ein."
+        ? "Bestimme einen Spieler als Moderator oder wähle bei „Spielst du selbst mit?“ die Option „Ja, als Moderator“."
         : (!students.length ? "Teile mindestens einen Spieler als Kandidat ein." : "");
       return state;
     }
@@ -692,6 +692,8 @@ export class Room {
         step,
         roundId: fin.roundId || 0,
         qStartedAt: fin.qStartedAt || 0,
+        decisionAt: step === "decision" ? (Number(fin.decisionAt) || 0) : 0,
+        decisionMs: FINALE_DECISION_FALLBACK_MS,
         countdownMs: COUNTDOWN_MS,
         limitMs: LIMIT_FINALE_MS,
         points: { student: fin.chr || 0, teacher: fin.mod || 0 },
@@ -778,7 +780,7 @@ export class Room {
       let actorId;
       if (auth.host) {
         const st = this.getSettings();
-        if (!st.hostPlays || !st.hostPlayerId) return fail(400, "Schalte zuerst „Ich spiele als Moderator mit“ ein, um eine Figur zu wählen.");
+        if (!st.hostPlays || !st.hostPlayerId) return fail(400, "Wähle zuerst bei „Spielst du selbst mit?“ die Option „Ja, als Moderator“, um eine Figur zu wählen.");
         actorId = st.hostPlayerId;
       } else {
         actorId = auth.player.id;
