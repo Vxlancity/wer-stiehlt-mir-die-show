@@ -1,0 +1,344 @@
+// „Wer stiehlt mir die Show?“ – Spieldaten und reine Regeln (ohne Datenbank).
+// Rollen: Kandidat (Schüler), Moderator (Lehrer), Zuschauer.
+// Ablauf: „Die leichten Fünf“ + 3 Kategorien (je 5 Fragen), dann Finale „Münzen oder nicht“.
+
+export const ROLE_STUDENT = "student";
+export const ROLE_TEACHER = "teacher";
+export const ROLE_SPECTATOR = "spectator";
+export const ROLES = [ROLE_STUDENT, ROLE_TEACHER, ROLE_SPECTATOR];
+
+export const ROUND_LEICHTE = "leichte";
+export const ROUND_KATEGORIE = "kategorie";
+
+export const LIMIT_EASY_MS = 25000;
+export const LIMIT_KAT_MS = 30000;
+export const LIMIT_FINALE_MS = 30000;
+export const COUNTDOWN_MS = 3200;
+export const FINALE_TARGET = 5;
+export const FINALE_MAX = 7;
+export const FINALE_COINS = 3;
+export const QUIZ_RUNDEN = 4; // 0: Die leichten Fünf, 1–3: Kategorien
+export const SHOW_ROUNDS = QUIZ_RUNDEN + 1; // inkl. Finale (round 4)
+export const ROUND_FRAGEN = 5;
+export const SKIN_COUNT = 30;
+export const MAX_PLAYERS = 30; // Kandidaten + Moderatoren; Zuschauer zählen nicht mit
+
+// ---------- „Die leichten Fünf“ ----------
+const EASY = [
+  ["Wie viele Beine hat eine Spinne?", "8", ["acht"]],
+  ["Wie viele Tage hat eine Woche?", "7", ["sieben"]],
+  ["Welche Farbe hat eine reife Banane?", "gelb"],
+  ["Wie viele Sekunden hat eine Minute?", "60", ["sechzig"]],
+  ["Was ist 2 + 2?", "4", ["vier"]],
+  ["Wie viele Räder hat ein Fahrrad?", "2", ["zwei"]],
+  ["Welches Tier sagt „Wau“?", "Hund"],
+  ["Wie viele Finger hat eine Hand?", "5", ["fünf"]],
+  ["Wie viele Monate hat ein Jahr?", "12", ["zwölf", "zwoelf"]],
+  ["Welche Farbe hat Schnee?", "weiß", ["weiss"]],
+  ["Was ist 10 − 3?", "7", ["sieben"]],
+  ["Wie viele Minuten hat eine halbe Stunde?", "30", ["dreißig", "dreissig"]],
+  ["Welcher Tag kommt nach Montag?", "Dienstag"],
+  ["Wie viele Ecken hat ein Quadrat?", "4", ["vier"]],
+  ["Welche Farbe hat Blut?", "rot"],
+  ["Was ist 3 · 3?", "9", ["neun"]],
+  ["Wie viele Buchstaben hat das Wort „Haus“?", "4", ["vier"]],
+  ["Wie viele Finger hat ein Mensch an beiden Händen?", "10", ["zehn"]],
+  ["Welches Tier gibt uns Milch?", "Kuh"],
+  ["Wie viele Tage hat ein Wochenende?", "2", ["zwei"]],
+  ["Auf welchem Planeten leben wir?", "Erde"],
+  ["Was ist 4 · 4?", "16", ["sechzehn"]],
+  ["Wie viele Ohren hat ein Hund?", "2", ["zwei"]],
+  ["Welcher Buchstabe kommt nach „A“?", "B"],
+  ["Wie viele Hühner sind ein Dutzend?", "12", ["zwölf", "zwoelf"]],
+  ["Was ist 100 − 1?", "99", ["neunundneunzig"]],
+  ["Wie viele Zehntel hat ein Ganzes?", "10", ["zehn"]],
+  ["Welches ist das größte Säugetier der Welt?", "Blauwal"],
+  ["Wie viele Beine hat ein Elefant?", "4", ["vier"]],
+  ["Wie heißt die Hauptstadt von Deutschland?", "Berlin"],
+  ["Wie viele Jahreszeiten gibt es?", "4", ["vier"]],
+  ["Was ist die Hälfte von 100?", "50", ["fünfzig", "fuenfzig"]],
+  ["Wie viele Streifen hat die deutsche Flagge?", "3", ["drei"]],
+  ["Welches Tier ist das schnellste Landtier?", "Gepard"],
+  ["Wie viele Beine hat eine Ameise?", "6", ["sechs"]],
+  ["Wie viele Buchstaben hat das Wort „Schule“?", "6", ["sechs"]],
+  ["Wie viele Ecken hat ein Dreieck?", "3", ["drei"]],
+  ["Was ist 100 : 10?", "10", ["zehn"]],
+  ["Wie viele Augen hat eine Katze?", "2", ["zwei"]],
+  ["Wie viele Flügel hat ein Vogel?", "2", ["zwei"]]
+];
+
+export const EASY_QUESTIONS = EASY.map(([text, answer, accept]) => Object.freeze({
+  text, answer, accept: Object.freeze([answer, ...(accept || [])])
+}));
+
+// ---------- Kategorien (5 Fragen werden pro Kategorie gespielt) ----------
+const KAT_RAW = [
+  ["schlau", "Besserwisser", "Tippe die richtige Antwort", [
+    ["Welcher Planet ist der Sonne am nächsten?", "Merkur"],
+    ["Welches Gas atmen wir ein?", "Sauerstoff", ["O2"]],
+    ["Wer schrieb „Faust“?", "Goethe", ["Johann Wolfgang von Goethe"]],
+    ["Wie heißt die Hauptstadt von Frankreich?", "Paris"],
+    ["Wie viele Planeten hat unser Sonnensystem?", "8", ["acht"]],
+    ["Wer erfand das Telefon?", "Alexander Graham Bell", ["Bell"]],
+    ["Welcher Fluss ist der längste in Deutschland?", "Rhein"],
+    ["Was ist die Hauptstadt von Australien?", "Canberra"],
+    ["Wie viele Kontinente gibt es?", "7", ["sieben"]],
+    ["Welches Tier ist das größte Landtier?", "Elefant", ["Afrikanischer Elefant"]],
+    ["Welche Farbe hat das Blut von Oktopussen?", "blau"],
+    ["Wie heißt die Hauptstadt von Italien?", "Rom"],
+    ["Welcher Kontinent ist der größte?", "Asien"],
+    ["Wie viele Buchstaben hat das Alphabet?", "26", ["sechsundzwanzig"]],
+    ["Wer schrieb „Die Verwandlung“?", "Franz Kafka", ["Kafka"]]
+  ]],
+  ["rechnen", "Kopfrechnen", "Kopf an! Schnell gerechnet", [
+    ["Was ist 7 · 8?", "56"],
+    ["Was ist 13 + 29?", "42"],
+    ["Was ist 100 − 37?", "63"],
+    ["Was ist die Hälfte von 84?", "42"],
+    ["Was ist 144 : 12?", "12"],
+    ["Was ist 15 + 27?", "42"],
+    ["Was ist 9 · 9?", "81"],
+    ["Was ist 1000 − 1?", "999"],
+    ["Was ist 25 · 4?", "100"],
+    ["Was ist 3² + 4²?", "25"],
+    ["Was ist 7 · 6?", "42"],
+    ["Was ist 81 : 9?", "9", ["neun"]],
+    ["Was ist 12 · 12?", "144"],
+    ["Was ist 100 : 4?", "25"],
+    ["Was ist 5³?", "125"],
+    ["Was ist 2⁵?", "32"],
+    ["Was ist 15% von 100?", "15"],
+    ["Was ist 7 + 8 · 2?", "23"],
+    ["Was ist 0 · 99?", "0", ["null"]],
+    ["Was ist 1/2 von 48?", "24"]
+  ]],
+  ["wort", "Wort-Salat", "Bringe die Buchstaben in die richtige Reihenfolge", [
+    ["U S A H", "Haus"],
+    ["N E S O N", "Sonne"],
+    ["L U C H E S", "Schule"],
+    ["E L B N U M", "Blumen"],
+    ["R E T L E E", "Lehrer"],
+    ["K I N D E R", "Kinder"],
+    ["T A F E L", "Tafel"],
+    ["B Ü C H E R", "Bücher"],
+    ["S C H R E I B E N", "Schreiben"],
+    ["T A S C H E", "Tasche"],
+    ["I N S E T", "Stein"],
+    ["W E T T E R", "Wetter"],
+    ["L A M P E", "Lampe"],
+    ["B A U M", "Baum"],
+    ["F R E U N D", "Freund"]
+  ]],
+  ["raten", "Dran riechen", "Was ist das? Tippe den Begriff", [
+    ["Ich habe Blätter und Rinde. Was bin ich?", "Baum"],
+    ["Ich habe vier Beine und belle. Was bin ich?", "Hund"],
+    ["Ich leuchte am Himmel und habe Krater. Was bin ich?", "Mond"],
+    ["Ich bin kalt und falle vom Himmel. Was bin ich?", "Schnee"],
+    ["Ich habe eine Krone und bin ein Obst. Was bin ich?", "Ananas"],
+    ["Ich habe einen Stachel und summe. Was bin ich?", "Biene"],
+    ["Ich bin ein Tier mit acht Beinen. Was bin ich?", "Spinne"],
+    ["Ich bin rund und orange und wachse unter der Erde. Was bin ich?", "Karotte", ["Möhre"]],
+    ["Ich bin ein Instrument mit 88 Tasten. Was bin ich?", "Klavier"],
+    ["Ich habe Zähne, aber keinen Mund. Was bin ich?", "Kamm", ["Säge"]],
+    ["Ich bin ein Buch mit vielen Wörtern zum Nachschlagen. Was bin ich?", "Wörterbuch", ["Lexikon"]],
+    ["Ich bin ein Tier mit sehr langem Hals. Was bin ich?", "Giraffe"],
+    ["Ich bin gelb und du weinst, wenn du mich schälst. Was bin ich?", "Zwiebel"],
+    ["Ich bin ein Fahrzeug auf zwei Rädern mit Pedalen. Was bin ich?", "Fahrrad"],
+    ["Ich bin ein grünes Tier, das weit hüpft. Was bin ich?", "Frosch"]
+  ]],
+  ["detektiv", "Detektiv", "Welche Zahl fehlt in der Reihe?", [
+    ["Welche Zahl fehlt? 2, 4, 6, 8, ...", "10", ["zehn"]],
+    ["Welche Zahl fehlt? 1, 3, 5, 7, ...", "9", ["neun"]],
+    ["Welche Zahl fehlt? 3, 6, 9, 12, ...", "15", ["fünfzehn"]],
+    ["Welche Zahl fehlt? 100, 90, 80, ...", "70", ["siebzig"]],
+    ["Welche Zahl fehlt? 5, 10, 20, 40, ...", "80", ["achtzig"]],
+    ["Welche Zahl fehlt? 1, 1, 2, 3, 5, 8, ...", "13", ["dreizehn"]],
+    ["Welche Zahl fehlt? 2, 5, 8, 11, ...", "14", ["vierzehn"]],
+    ["Welche Zahl fehlt? 50, 45, 40, 35, ...", "30", ["dreißig", "dreissig"]],
+    ["Welche Zahl fehlt? 1, 4, 9, 16, ...", "25", ["fünfundzwanzig"]],
+    ["Welche Zahl fehlt? 4, 8, 16, 32, ...", "64", ["vierundsechzig"]],
+    ["Welche Zahl fehlt? 10, 20, 30, 40, ...", "50", ["fünfzig"]],
+    ["Welche Zahl fehlt? 6, 12, 18, 24, ...", "30", ["dreißig"]]
+  ]]
+];
+
+export const KATEGORIEN = KAT_RAW.map(([key, titel, untertitel, fragen]) => ({ key, titel, untertitel, typ: "text", fragen }));
+export const KATEGORIE_TYPEN = Object.freeze(KATEGORIEN.map((k) => k.key));
+
+// ---------- „Schätzfrage“ (Zahl, je näher desto mehr Punkte) ----------
+const SCHAETZEN = [
+  ["Wie viele Kilometer ist der Mond von der Erde entfernt?", 384400, "km"],
+  ["Wie viele Einwohner hat Deutschland (ca.)?", 84000000, "Menschen"],
+  ["Wie hoch ist der Mount Everest in Metern?", 8848, "m"],
+  ["Wie viele Liter Wasser passen in eine Badewanne?", 150, "Liter"],
+  ["Wie viele Knochen hat ein erwachsener Mensch?", 206, "Knochen"],
+  ["Wie hoch ist der Berliner Fernsehturm in Metern?", 368, "m"],
+  ["Wie viele Zähne hat ein Erwachsener?", 32, "Zähne"],
+  ["Wie viele Spieler stehen bei einem Fußballspiel auf dem Platz?", 22, "Spieler"],
+  ["Wie schnell ist ein Gepard in km/h?", 110, "km/h"],
+  ["Wie viele Tage hat ein Jahr?", 365, "Tage"],
+  ["Wie viele Stufen hat der Eiffelturm?", 1665, "Stufen"],
+  ["Wie viele Liter Luft atmet ein Mensch pro Tag (ca.)?", 11000, "Liter"]
+];
+
+// Fragen einer Kategorie als einheitliche Objekte: { text, typ, answer[], loesung?, einheit }
+export function kategorieFragen(key) {
+  if (key === "leichte") {
+    return EASY_QUESTIONS.map((q) => ({ text: q.text, typ: "text", answer: [q.answer, ...q.accept.slice(1)], loesung: null, einheit: "" }));
+  }
+  if (key === "schaetzen") {
+    return SCHAETZEN.map(([text, ziel, einheit]) => ({ text, typ: "estimate", answer: [], loesung: ziel, einheit }));
+  }
+  const kat = KATEGORIEN.find((k) => k.key === key);
+  if (!kat) return [];
+  return kat.fragen.map(([text, answer, accept]) => ({ text, typ: "text", answer: [answer, ...(accept || [])], loesung: null, einheit: "" }));
+}
+
+export function shuffleCopy(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+export function pickKategorieFragen(key, count) {
+  return shuffleCopy(kategorieFragen(key)).slice(0, count);
+}
+
+// ---------- Schätzen: Punkte nach Nähe ----------
+export function estimatePoints(given, target) {
+  const raw = String(given == null ? "" : given).replace(/[\s\u00a0\u202f]/g, "");
+  const m = raw.match(/-?\d+(?:[.,]\d+)*/);
+  if (!m) return 0;
+  let t = m[0];
+  const hasComma = t.includes(","), hasDot = t.includes(".");
+  if (hasComma && hasDot) {
+    // Deutsch (1.234,5) oder Englisch (1,234.5): der letzte Trenner ist das Komma.
+    if (t.lastIndexOf(",") > t.lastIndexOf(".")) t = t.replace(/\./g, "").replace(",", ".");
+    else t = t.replace(/,/g, "");
+  } else if (hasComma || hasDot) {
+    const parts = t.split(hasComma ? "," : ".");
+    if (parts.length > 2) t = parts.join("");
+    else if (parts[1].length === 3 && parts[0].length <= 3 && !/^-?0+$/.test(parts[0])) t = parts[0] + parts[1]; // Tausenderpunkt (384.400)
+    else t = parts[0] + "." + parts[1];
+  }
+  const value = Number(t);
+  if (!Number.isFinite(value)) return 0;
+  const diff = Math.abs(value - target);
+  if (diff > target * 0.25) return 0;
+  const rel = diff / Math.max(1, Math.abs(target));
+  if (diff === 0 || rel <= 0.02) return 500;
+  if (rel <= 0.1) return 400;
+  if (rel <= 0.25) return 250;
+  return 0;
+}
+
+// ---------- Antworten prüfen ----------
+export function checkShowAnswer(q, given) {
+  if (q.typ === "estimate") return estimatePoints(given, q.loesung) > 0;
+  const raw = String(given == null ? "" : given).trim();
+  if (!raw || raw.length > 80) return false;
+  const norm = (value) => String(value == null ? "" : value).toLowerCase()
+    .replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
+    .replace(/[^a-z0-9]+/g, "");
+  const g = norm(raw);
+  if (!g) return false;
+  const answers = Array.isArray(q.answer) ? q.answer : (q.answer != null ? [q.answer] : []);
+  for (const a of answers) {
+    const n = norm(a);
+    if (!n) continue;
+    if (n === g) return true;
+    if (/^-?\d+$/.test(n) && g.startsWith(n)) {
+      const rest = g.slice(n.length);
+      // „3 drei“ ist erlaubt, „30“ für die Lösung 3 nicht.
+      if (!rest || /^[a-z]+$/.test(rest)) return true;
+    }
+  }
+  return false;
+}
+
+// ---------- Rundenpunkte (Kandidaten, Quiz) ----------
+export function roundPoints(q, given) {
+  if (q.typ === "estimate") return estimatePoints(given, q.loesung);
+  return checkShowAnswer(q, given) ? 100 : 0;
+}
+
+// ---------- Finale „Münzen oder nicht“ ----------
+// state: { typ, loesung, answer, accept, chr, mod, coins } → reine Rechnung.
+export function finaleApply(state, { chAnswer, modAnswer, zweifel }) {
+  const q = state.typ === "estimate"
+    ? { typ: "estimate", loesung: state.loesung }
+    : { typ: "text", answer: [state.answer, ...(state.accept || [])] };
+  const chOk = checkShowAnswer(q, chAnswer);
+  const modOk = checkShowAnswer(q, modAnswer);
+  let chr = state.chr, mod = state.mod, coins = state.coins;
+  let coinUsed = false, modWrong = false;
+  if (chOk) chr += 1;
+  if (zweifel && coins > 0) {
+    coinUsed = true;
+    if (modOk) { mod += 1; coins -= 1; } else { modWrong = true; }
+  } else {
+    mod += 1; // nicht gezweifelt: der Moderator bekommt den Punkt sicher
+  }
+  return { chOk, modOk, chr, mod, coins, coinUsed, modWrong, zweifel: !!(zweifel && coinUsed) };
+}
+
+// Wer hat das Finale gewonnen? null = noch offen.
+// Zuerst 5 Punkte gewinnt. Sind beide gleichzeitig bei 5, entscheiden die Münzen.
+export function finaleWinner(chr, mod, coins) {
+  // Keine Münzen mehr → der Moderator gewinnt immer.
+  if (coins <= 0) return "teacher";
+  if (chr >= FINALE_TARGET || mod >= FINALE_TARGET) {
+    if (mod > chr) return "teacher";
+    if (chr > mod) return "student";
+    return "student"; // Gleichstand bei 5:5 mit Münzen → Herausforderer gewinnt.
+  }
+  return null;
+}
+
+// So lange darf der Herausforderer ohne Entscheidung lassen, dann darf der Host „nicht zweifeln“ auslösen.
+export const FINALE_DECISION_FALLBACK_MS = 20000;
+
+// ---------- Kategorien-Auswahl ----------
+export const ALLOWED_KATS = Object.freeze(["schlau", "rechnen", "wort", "raten", "detektiv", "schaetzen"]);
+export const KAT_DEFAULT_ORDER = ["schlau", "rechnen", "wort"];
+export const KATEGORIE_LABEL = {
+  leichte: "Die leichten Fünf",
+  schaetzen: "Schätzfrage",
+  ...Object.fromEntries(KATEGORIEN.map((k) => [k.key, k.titel]))
+};
+export const KAT_POOL = Object.freeze([
+  ...KATEGORIEN.map((k) => ({ key: k.key, titel: k.titel, untertitel: k.untertitel })),
+  { key: "schaetzen", titel: "Schätzfrage", untertitel: "Je näher dran, desto mehr Punkte (bis 500)" }
+]);
+
+// Liefert immer drei gültige Kategorien in Reihenfolge (fehlende werden mit Standard aufgefüllt).
+export function normalizeOrder(order) {
+  const out = [];
+  if (Array.isArray(order)) for (const k of order) if (ALLOWED_KATS.includes(k) && !out.includes(k)) out.push(k);
+  for (const k of [...KAT_DEFAULT_ORDER, ...ALLOWED_KATS]) if (out.length < 3 && !out.includes(k)) out.push(k);
+  return out.slice(0, 3);
+}
+
+// Strenge Prüfung für die Host-Einstellung: genau drei verschiedene gültige Kategorien.
+export function validateOrder(order) {
+  if (!Array.isArray(order) || order.length !== 3) return null;
+  const out = [];
+  for (const k of order) {
+    if (!ALLOWED_KATS.includes(k) || out.includes(k)) return null;
+    out.push(k);
+  }
+  return out;
+}
+
+// Text der Musterlösung für die Anzeige.
+export function solutionText(q) {
+  if (!q) return "";
+  if (q.typ === "estimate") {
+    const n = Number(q.loesung).toLocaleString("de-DE");
+    return q.einheit ? n + " " + q.einheit : n;
+  }
+  return q.answer && q.answer[0] ? q.answer[0] : "";
+}
