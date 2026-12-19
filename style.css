@@ -1136,6 +1136,111 @@ body.in-room .app { padding-top: clamp(12px, 2vw, 22px); }
   pointer-events: none;
 }
 
+/* ---------- Live-Tafel im Vollbild (nur Zuschauer) ---------- */
+body.spectator-mode { overflow: hidden; background: #0a0818; }
+.tafel-fs-btn {
+  appearance: none;
+  flex: 0 0 auto;
+  padding: 4px 9px;
+  border-radius: 6px;
+  border: 1.5px solid rgba(244, 201, 93, 0.55);
+  background: rgba(244, 201, 93, 0.1);
+  color: #f4c95d;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.tafel-fs-btn:hover { background: rgba(244, 201, 93, 0.24); }
+.tafel-bar-right { display: inline-flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px 10px; min-width: 0; }
+.tafel-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 180;
+  margin: 0;
+  padding: 0;
+  background: #0a0818;
+}
+.tafel-fullscreen .tafel-frame {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(10px, 1.8vw, 22px);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: #131110;
+}
+.tafel-fullscreen .tafel-bar { flex: 0 0 auto; padding: 0 2px 10px; font-size: clamp(0.66rem, 1.1vw, 0.82rem); }
+.tafel-fullscreen .tafel-screen {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  padding: clamp(10px, 1.6vw, 20px);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.tafel-spectator {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(270px, 1fr);
+  gap: clamp(12px, 1.8vw, 22px);
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.tafel-spectator-show { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.tafel-spectator-head { flex: 0 0 auto; margin-bottom: 10px; }
+.tafel-spectator-head h3 { margin: 0 0 4px; }
+.tafel-live-status { margin: 0; font-family: var(--font-mono); font-size: clamp(0.68rem, 1.05vw, 0.8rem); font-weight: 600; letter-spacing: 0.02em; line-height: 1.45; color: #d8cdb8; }
+.tafel-fullscreen .tafel-spectator .tafel-show-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 180px;
+  margin-top: 0;
+}
+.tafel-fullscreen .tafel-spectator .tafel-show-stage .tafel-3d {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.tafel-show-empty { display: flex; align-items: center; justify-content: center; padding: 24px; }
+.tafel-show-empty .tafel-empty-p { margin: 0; text-align: center; }
+.tafel-spectator-side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: clamp(12px, 1.6vw, 18px);
+  border-radius: 10px;
+  border: 1.5px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.035);
+}
+.tafel-spectator-side-head { flex: 0 0 auto; margin-bottom: 8px; }
+.tafel-spectator-side h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, 2.1vw, 1.65rem);
+  font-weight: 800;
+  color: #f4c95d;
+}
+.tafel-spectator-side h3 small { font-family: var(--font-mono); font-size: 0.64rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #b7a98f; }
+.tafel-mod-line { margin: 0; font-size: 0.84rem; font-weight: 600; line-height: 1.4; color: #d8cdb8; overflow-wrap: anywhere; }
+.tafel-mod-line strong { color: #f5ecdd; }
+.tafel-rank-live { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 4px; scrollbar-color: rgba(244, 201, 93, 0.5) transparent; }
+.tafel-rank-live .tafel-ranks { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.tafel-rank-live .tafel-rank { padding: 9px 4px; font-size: clamp(0.9rem, 1.25vw, 1.1rem); }
+.tafel-rank-live .tafel-rank .av-sm { width: 40px; height: 40px; }
+.tafel-rank-live .tafel-empty-p { margin-top: 6px; }
+
 /* ---------- Ladebildschirm ---------- */
 .lade-overlay {
   position: fixed;
@@ -1276,6 +1381,17 @@ body.in-room .app { padding-top: clamp(12px, 2vw, 22px); }
   .btn.big { padding: 14px 18px; font-size: 1rem; }
   .brand-chips .pill { font-size: 0.68rem; padding: 2px 8px; }
   .card::before { right: 16px; width: 60px; height: 20px; top: -11px; }
+}
+@media (max-width: 820px) {
+  .tafel-spectator { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1.25fr) minmax(0, 1fr); }
+  .tafel-fullscreen .tafel-spectator .tafel-show-stage { min-height: 140px; }
+}
+@media (max-width: 520px) {
+  .tafel-fullscreen .tafel-frame { padding: 8px 8px 10px; }
+  .tafel-spectator { gap: 8px; }
+  .tafel-spectator-side { padding: 10px 12px; }
+  .tafel-spectator-head h3, .tafel-spectator-side h3 { font-size: 1.05rem; }
+  .tafel-live-status { font-size: 0.66rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
