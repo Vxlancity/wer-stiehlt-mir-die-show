@@ -17,7 +17,7 @@
   <header class="brand">
     <p class="brand-kicker"><span class="kicker-dot" aria-hidden="true"></span>Klassenzimmer-Show · 30 Plätze · Echtzeit</p>
     <h1 class="brand-title">Wer stiehlt <em>mir</em> die Show?</h1>
-    <p class="brand-sub">Ein Quiz-Studio fürs Klassenzimmer: Lehrer moderieren, Schüler tippen um die Wette – und im Finale entscheidet eine Münze, wem die Show gehört.</p>
+    <p class="brand-sub">Ein Quiz-Studio fürs Klassenzimmer: Ein Lehrer (Moderator) gegen die Klasse – die Schüler tippen um die Wette, und im Finale entscheidet eine Münze, wem die Show gehört.</p>
     <div class="brand-chips" aria-hidden="true">
       <span class="pill">Bis zu 30 Spieler</span>
       <span class="pill">Kein Login</span>
@@ -34,9 +34,9 @@
         </div>
         <span class="card-stamp">Für den Host</span>
         <h2>Show starten</h2>
-        <p class="card-text">Du bist Show-Leitung: Du wählst die Kategorien, teilst die Rollen zu und startest die Sendung. Du entscheidest auch, ob du selbst als Moderator mitspielst.</p>
+        <p class="card-text">Du bist Show-Leitung: Du wählst die Kategorien, teilst die Rollen zu und startest die Sendung. Du entscheidest auch, ob du selbst als Moderator (Lehrer) gegen die Klasse mitspielst.</p>
         <ul class="facts">
-          <li>Bis zu 30 Spieler – Zuschauer schauen extra zu</li>
+          <li>Bis zu 30 Spieler – Zuschauer schauen im Vollbild zu</li>
           <li>Beitritt per Code oder Link</li>
           <li>30 Pixel-Figuren für die 3D-Bühne</li>
           <li>Die leichten Fünf · 3 Kategorien · Münzen-Finale</li>
@@ -59,7 +59,7 @@
           <div id="joinError" class="form-error" role="alert"></div>
           <button type="submit" id="btnJoin" class="btn primary big">Beitreten</button>
         </form>
-        <p class="hint">Deine Rolle (Kandidat, Moderator oder Zuschauer) bekommst du vom Host. Warte dann in der Lobby, bis die Show startet.</p>
+        <p class="hint">Deine Rolle (Kandidat, Moderator oder Zuschauer) bekommst du vom Host. Als Zuschauer siehst du die Live-Tafel sofort im Vollbild; als Kandidat oder Moderator wartest du in der Lobby, bis die Show startet.</p>
       </section>
     </div>
 
@@ -70,7 +70,7 @@
       </div>
       <div class="flow-step">
         <span class="flow-num">02</span>
-        <div><strong>Rollen verteilen</strong><p>Kandidat, Moderator oder Zuschauer – der Host entscheidet in der Lobby.</p></div>
+        <div><strong>Rollen verteilen</strong><p>Kandidat, Moderator oder Zuschauer – der Host entscheidet in der Lobby. Ein Lehrer (Moderator) tritt gegen die Klasse an.</p></div>
       </div>
       <div class="flow-step">
         <span class="flow-num">03</span>
@@ -78,7 +78,7 @@
       </div>
       <div class="flow-step">
         <span class="flow-num">04</span>
-        <div><strong>Finale &amp; 3D-Bühne</strong><p>Der beste Kandidat fordert den Moderator heraus. Auf der Live-Tafel läuft die 3D-Show.</p></div>
+        <div><strong>Finale &amp; 3D-Bühne</strong><p>Der beste Kandidat fordert den Moderator heraus. Zuschauer sehen die 3D-Bühne mit Rangliste im Vollbild.</p></div>
       </div>
     </div>
 
@@ -93,7 +93,7 @@
 
   <section id="tafelWrap" class="tafel-wrap hidden" aria-label="Live-Tafel">
     <div class="tafel-frame">
-      <div class="tafel-bar"><span>Live-Tafel</span><span id="tafelStage"></span></div>
+      <div class="tafel-bar"><span>Live-Tafel</span><span class="tafel-bar-right"><span id="tafelStage"></span><button type="button" id="tafelFsBtn" class="tafel-fs-btn hidden" data-action="tafel-fs" aria-pressed="false">Vollbild</button></span></div>
       <div id="tafel" class="tafel-screen"></div>
     </div>
   </section>
