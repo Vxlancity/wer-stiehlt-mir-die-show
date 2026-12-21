@@ -8,7 +8,7 @@ import {
   LIMIT_EASY_MS, LIMIT_KAT_MS, LIMIT_FINALE_MS, COUNTDOWN_MS,
   FINALE_TARGET, FINALE_MAX, FINALE_COINS, QUIZ_RUNDEN, ROUND_FRAGEN, MAX_PLAYERS, MAX_TEACHERS, SKIN_COUNT,
   EASY_QUESTIONS, kategorieFragen, pickKategorieFragen, shuffleCopy, normalizeOrder, validateOrder,
-  checkShowAnswer, roundPoints, finaleApply, finaleWinner, solutionText, teamScores, KATEGORIE_LABEL, KAT_POOL,
+  checkShowAnswer, roundPoints, estimatePoints, timePoints, finaleApply, finaleWinner, solutionText, teamScores, KATEGORIE_LABEL, KAT_POOL,
   FINALE_DECISION_FALLBACK_MS, namesPerMs, namesIntroMs
 } from "./show-core.js";
 
@@ -343,8 +343,15 @@ export class Room {
     const startsAt = this.round_started_at + namesCountdownMs(this.players, this.qindex);
     if (now < startsAt) return fail(409, "Die Frage startet gleich erst.");
     if (now > startsAt + limitMs + 300) return fail(409, "Zu spät! Die Zeit ist um.");
-    let pts = rinfo.id === ROUND_KATEGORIE ? roundPoints(q, answer) : (checkShowAnswer(q, answer) ? 100 : 0);
-    if (duel && q.typ !== "estimate" && pts > 0) pts = 200;
+    let pts = 0;
+    if (q.typ === "estimate") {
+      pts = estimatePoints(answer, q.loesung);
+      if (pts > 0 && player.role === ROLE_TEACHER) pts = Math.round(pts * 1.5);
+    } else if (checkShowAnswer(q, answer)) {
+      // Punkte nach Antwortzeit: je schneller richtig, desto mehr. Lehrer bekommen mehr.
+      const taken = Math.min(limitMs, Math.max(0, now - startsAt));
+      pts = timePoints(taken, limitMs, player.role);
+    }
     if (this.answers.some((a) => a.round === this.round && a.qindex === this.qindex && a.playerId === player.id)) {
       return fail(409, "Du hast schon geantwortet.");
     }
@@ -693,7 +700,7 @@ export class Room {
       if (duel) {
         const answeredBy = (id) => this.answers.some((a) => a.round === this.round && a.qindex === (this.qindex || 0) && a.playerId === id);
         state.show.duel = {
-          points: q && q.typ === "estimate" ? "bis 500" : 200,
+          points: q && q.typ === "estimate" ? "bis 500" : "nach Zeit",
           student: { id: duel.student.id, name: duel.student.name, avatar: String(duel.student.avatar || ""), score: duel.student.score, answered: answeredBy(duel.student.id) },
           teacher: { id: duel.teacher.id, name: duel.teacher.name, avatar: String(duel.teacher.avatar || ""), score: duel.teacher.score, answered: answeredBy(duel.teacher.id) }
         };
@@ -747,7 +754,7 @@ export class Room {
         const teR = teP ? results.find((r) => r.id === teP.id) : null;
         if (stR && teR) {
           state.reveal.duel = {
-            points: q && q.typ === "estimate" ? "bis 500" : 200,
+            points: q && q.typ === "estimate" ? "bis 500" : "nach Zeit",
             student: { id: stR.id, name: stR.name, avatar: stR.avatar, correct: stR.correct, points: stR.points },
             teacher: { id: teR.id, name: teR.name, avatar: teR.avatar, correct: teR.correct, points: teR.points },
             winner: stR.correct && teR.correct ? "both" : stR.correct ? "student" : teR.correct ? "teacher" : "none"

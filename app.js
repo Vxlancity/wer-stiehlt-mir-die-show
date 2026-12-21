@@ -25,9 +25,9 @@ const m = (e) => document.querySelector(e),
   pe = /^[A-HJ-NP-Z2-9]{5}$/,
   C = [
     "Bei „Wer stiehlt mir die Show?“ spielen alle Schüler gegen bis zu drei Lehrer.",
-    "Die leichten Fünf: 5 einfache Fragen, 25 Sekunden pro Frage, 100 Punkte für jede richtige Antwort.",
+    "Die leichten Fünf: 5 einfache Fragen, 25 Sekunden pro Frage. Punkte gibt es nach Antwortzeit.",
     "In den drei Kategorien gibt es je 5 Fragen und 30 Sekunden Zeit.",
-    "Schätzfragen bringen bis zu 500 Punkte – je näher an der Lösung, desto mehr.",
+    "Richtig und schnell bringt mehr Punkte als richtig und langsam. Lehrer bekommen mehr Punkte für richtige Antworten als Schüler.",
     "Im Finale „Münzen oder nicht“ tritt der beste Schüler gegen den besten Lehrer an.",
     "Zweifeln kostet eine Münze. Nur wenn die Antwort des Lehrers falsch ist, bleibt sie dir erhalten.",
     "Zweifelst du nicht, bekommt der Lehrer den Punkt sicher.",
@@ -172,9 +172,9 @@ const LANDING_QUIPS = [
   "„Die leichten Fünf“ – 5 Fragen, 25 Sekunden, volle Konzentration!",
   "Duell-Frage! Die Besten aus beiden Teams treten direkt gegeneinander an.",
   "Lehrer gegen Klasse: Wer holt die Punkte?",
-  "Schätzfrage: 500 Punkte warten auf den besten Riecher.",
+  "Schätzfrage: Je näher an der Lösung, desto mehr Punkte.",
   "Im Finale entscheidet eine Münze, wem die Show gehört.",
-  "Richtig getippt? 100 Punkte – im Duell sogar 200!",
+  "Richtig getippt? Punkte gibt es nach Antwortzeit – und Lehrer bekommen mehr.",
 ];
 function updateSoundButton() {
   const e = m("#soundToggle");
@@ -535,9 +535,9 @@ function duelShowHtml(d) {
     '</strong><small>Team Lehrer</small><em id="duelStatusTeacher">' +
     (d.teacher.answered ? "hat geantwortet ✓" : "tippt noch …") +
     "</em></div></div></div>" +
-    '<p class="duel-note">Nur die beiden Besten treten an. Richtig = ' +
-    r(String(d.points)) +
-    " Punkte fürs Team.</p></div>"
+    '<p class="duel-note">Nur die beiden Besten treten an. ' +
+    (d.points === "bis 500" ? "Punkte je nach Nähe zur Lösung." : "Richtig = Punkte nach Antwortzeit.") +
+    "</p></div>"
   );
 }
 function duelRevealHtml(d) {
@@ -592,7 +592,7 @@ function tafelDuelHtml(d, live) {
     (live ? (p.answered ? " ✓" : " …") : p.correct ? " ✓ +" + p.points : " ✗") +
     "</small></div></div>";
   const note = live
-    ? "Nur die beiden Besten treten an · Richtig = " + r(String(d.points)) + " Punkte"
+    ? "Nur die beiden Besten treten an · " + (d.points === "bis 500" ? "Punkte je nach Nähe zur Lösung" : "Richtig = Punkte nach Antwortzeit")
     : d.winner === "both"
       ? "Unentschieden – beide Teams punkten!"
       : d.winner === "student"
@@ -1155,8 +1155,9 @@ function E(e) {
     const c = document.getElementById("submittedTotal");
     c && (c.textContent = duel ? 2 : e.show.playerCount);
     const tt = e.teams || {};
-    const sV = String((tt.students && tt.students.score) || 0);
-    const tV = String((tt.teachers && tt.teachers.score) || 0);
+    const hide = scoreHidden(e);
+    const sV = hide ? "–" : String((tt.students && tt.students.score) || 0);
+    const tV = hide ? "–" : String((tt.teachers && tt.teachers.score) || 0);
     const sEl = document.getElementById("teamScoreStudents");
     sEl && sEl.textContent !== sV && (sEl.textContent = sV);
     const tEl = document.getElementById("teamScoreTeachers");
@@ -1369,8 +1370,12 @@ function ltIntroDom(e, t) {
     w && w.textContent !== "Die Show startet gleich …" && (w.textContent = "Die Show startet gleich …");
   }
 }
+function scoreHidden(e) {
+  return !!(e && (e.phase === "show" || e.phase === "lobby"));
+}
 function stagePeople(e) {
-  return ((e && e.players) || []).filter((p) => p && p.role !== "spectator");
+  const hide = scoreHidden(e);
+  return ((e && e.players) || []).filter((p) => p && p.role !== "spectator").map((p) => (hide ? { ...p, score: 0 } : p));
 }
 function namesBaseMs(e) {
   const t = e && e.show;
@@ -1697,15 +1702,16 @@ function gt(e) {
       ? "Schätzfr\
 age: Tippe eine Zahl" +
         (e.einheit ? " in " + e.einheit : "") +
-        ". Je näher dran, desto mehr Punkte (bis 500)."
-      : "Tippe deine Antwort ein und drücke Enter. Du kannst nur einmal antworten."
+        ". Je näher dran, desto mehr Punkte."
+      : "Tippe deine Antwort ein, drücke Enter und warte dann auf die Auflösung. Punkte gibt es nach Antwortzeit, Lehrer bekommen mehr als Schüler."
     : "";
 }
 function teamTotals(e) {
   const t = (e && e.teams) || {};
+  const hide = scoreHidden(e);
   return {
-    students: Number(t.students && t.students.score) || 0,
-    teachers: Number(t.teachers && t.teachers.score) || 0,
+    students: hide ? 0 : Number(t.students && t.students.score) || 0,
+    teachers: hide ? 0 : Number(t.teachers && t.teachers.score) || 0,
     studentCount: Number(t.students && t.students.count) || 0,
     teacherCount: Number(t.teachers && t.teachers.count) || 0,
   };
@@ -1718,9 +1724,9 @@ function teamBarHtml(e) {
   const t = teamTotals(e);
   return (
     '<div class="team-bar" aria-label="Spielstand: Schüler gegen Lehrer">' +
-    '<div class="team-side students"><span class="team-dot" aria-hidden="true"></span><span class="team-name">Schüler</span><strong id="teamScoreStudents">' + t.students + "</strong></div>" +
+    '<div class="team-side students"><span class="team-dot" aria-hidden="true"></span><span class="team-name">Schüler</span><strong id="teamScoreStudents">' + (scoreHidden(e) ? "–" : t.students) + "</strong></div>" +
     '<span class="team-vs" aria-hidden="true">:</span>' +
-    '<div class="team-side teachers"><strong id="teamScoreTeachers">' + t.teachers + '</strong><span class="team-name">Lehrer</span><span class="team-dot" aria-hidden="true"></span></div>' +
+    '<div class="team-side teachers"><strong id="teamScoreTeachers">' + (scoreHidden(e) ? "–" : t.teachers) + '</strong><span class="team-name">Lehrer</span><span class="team-dot" aria-hidden="true"></span></div>' +
     "</div>"
   );
 }
@@ -1732,12 +1738,10 @@ function ze(e, t) {
   const c = a.typ === "estimate",
     duel = n.duel || null,
     l = duel
-      ? "Duell · " + (duel.points === "bis 500" ? "bis 500 Punkte" : duel.points + " Punkte")
-      : n.round === 0
-        ? "100 Punkte"
-        : c
-          ? "bis 500 Punkte"
-          : "100 Punkte",
+      ? "Duell · " + (duel.points === "bis 500" ? "bis 500 Punkte" : "Punkte nach Antwortzeit")
+      : c
+        ? "bis 500 Punkte"
+        : "Punkte nach Antwortzeit",
     hostView = t === "host",
     asStudent = t === "student" || (hostView && hostIsPlayer(e)),
     youId = e.you && e.you.id,
@@ -1860,8 +1864,11 @@ function Be(e, t) {
     d = u.length
       ? "Beste in dieser Frage: <strong>" +
         r(u.join(", ")) +
-        "</strong> (+" +
-        n.maxPoints +
+        "</strong> (" +
+        n.results
+          .filter((i) => n.winners.includes(i.id))
+          .map((i) => "+" + i.points)
+          .join(", +") +
         " Punkte)"
       : "Niemand hatte die richtige Antwort.",
     h = n.results
@@ -1929,10 +1936,9 @@ function Be(e, t) {
       "</strong></div>" +
       commentHtml(n) +
       l +
-      (c
-        ? '<p class="hint center">Schätzfrage: 500 / 400 / 250 Punk\
-te je nach Nähe zur Lösung.</p>'
-        : "") +
+      '<p class="hint center">' +
+      (c ? "Schätzfrage: Je näher an der Lösung, desto mehr Punkte (Lehrer × 1,5). " : "") +
+      "Punkte nach Antwortzeit: je schneller richtig, desto mehr. Lehrer bekommen mehr Punkte als Schüler.</p>" +
       '<p class="show-winner-line">' +
       d +
       '</p><ul class="show-results">' +
@@ -2720,7 +2726,7 @@ function tafelDomSig(e) {
   return [
     e.phase, e.round, e.qindex,
     sh && e.phase === "show" ? [namesScreenOn(e) ? 1 : 0, showStartsIn(e) > 0 ? 1 : 0, namesTick(e), sh.answeredCount, sh.playerCount, sh.question ? sh.question.text : "", sh.duel ? (sh.duel.student.answered ? 1 : 0) + "" + (sh.duel.teacher.answered ? 1 : 0) + sh.duel.student.name + "|" + sh.duel.teacher.name : ""].join("~") : "",
-    rv && e.phase === "reveal" ? [rv.round, rv.qindex, rv.solution, (rv.winners || []).join(","), rv.maxPoints, rv.duel ? rv.duel.winner : ""].join("~") : "",
+    rv && e.phase === "reveal" ? [rv.round, rv.qindex, rv.solution, (rv.winners || []).join(","), rv.maxPoints, (rv.results || []).map((x) => x.id + ":" + x.points).join(","), rv.duel ? rv.duel.winner : ""].join("~") : "",
     fin && e.phase === "finale" ? [fin.q, fin.step, fin.points.student, fin.points.teacher, fin.coins, fin.done ? 1 : 0, fin.winner || "", fin.myAnswer || "", fin.lastReveal ? fin.lastReveal.qIndex : "x"].join("~") : "",
     f ? [f.winner, f.points.student, f.points.teacher, f.coins].join("~") : "",
     people.map((p) => [p.id, p.name, p.role, p.avatar, p.score].join(":")).join(","),
@@ -2778,13 +2784,14 @@ function closeTafel() {
 function updateTafel(e, force) {
   if (!e || s.tafelMode !== "spectator") return;
   const tt = teamTotals(e);
-  setTafelText("tafelTeamStudents", String(tt.students));
-  setTafelText("tafelTeamTeachers", String(tt.teachers));
+  const hideScores = scoreHidden(e);
+  setTafelText("tafelTeamStudents", hideScores ? "–" : String(tt.students));
+  setTafelText("tafelTeamTeachers", hideScores ? "–" : String(tt.teachers));
   const boardEl = document.getElementById("tafelTeamBoard");
   if (boardEl) {
     boardEl.querySelectorAll(".tafel-team-side").forEach((el) => {
       const isS = el.classList.contains("students");
-      el.classList.toggle("leading", isS ? tt.students > tt.teachers : tt.teachers > tt.students);
+      el.classList.toggle("leading", !hideScores && (isS ? tt.students > tt.teachers : tt.teachers > tt.students));
     });
   }
   const people = stagePeople(e);
@@ -2862,13 +2869,13 @@ function updateTafel(e, force) {
       return res ? res.name : "";
     }).filter(Boolean);
     revealRows = winners.length
-      ? '<div class="tafel-reveal-row"><span>Beste:</span> <strong>' + r(winners.join(", ")) + '</strong> <span class="ok">+' + a.maxPoints + " Punkte</span></div>"
+      ? '<div class="tafel-reveal-row"><span>Beste:</span> <strong>' + r(winners.join(", ")) + '</strong> <span class="ok">' + (a.results || []).filter((x) => (a.winners || []).includes(x.id)).map((x) => "+" + x.points).join(", ") + " Punkte</span></div>"
       : '<div class="tafel-reveal-row muted">Niemand hatte die richtige Antwort.</div>';
     if (pod) {
       qNote = "Podium nach Runde " + a.roundNo + ": Platz 1–3 stehen auf der Bühne.";
       noteVisible = !0;
     } else if (q && q.typ === "estimate") {
-      qNote = "Schätzfrage: 500 / 400 / 250 Punkte je nach Nähe zur Lösung.";
+      qNote = "Schätzfrage: je näher an der Lösung, desto mehr Punkte (Lehrer × 1,5).";
       noteVisible = !0;
     }
     announce = "Auflösung. Richtige Antwort: " + a.solution + ". " + (winners.length ? "Beste: " + winners.join(", ") : "Niemand hatte die richtige Antwort.") + (pod ? " Podium nach Runde " + a.roundNo + "." : "");
@@ -3056,11 +3063,16 @@ function updateTafel(e, force) {
       : "Noch kein Lehrer eingeteilt.";
     modLine.innerHTML !== modHtml && (modLine.innerHTML = modHtml);
   }
-  const rankHtml = tafelRankHtml(e);
-  if (s.tafelRankSig !== rankHtml) {
-    s.tafelRankSig = rankHtml;
-    const rankEl = document.getElementById("tafelRankLive");
-    rankEl && (rankEl.innerHTML = rankHtml);
+  const rankEl = document.getElementById("tafelRankLive");
+  if (hideScores) {
+    s.tafelRankSig = "";
+    rankEl && rankEl.innerHTML && (rankEl.innerHTML = "");
+  } else {
+    const rankHtml = tafelRankHtml(e);
+    if (s.tafelRankSig !== rankHtml) {
+      s.tafelRankSig = rankHtml;
+      rankEl && (rankEl.innerHTML = rankHtml);
+    }
   }
   if (announce && announce !== s.tafelAnnounce) {
     s.tafelAnnounce = announce;

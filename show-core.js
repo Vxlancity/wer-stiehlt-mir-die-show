@@ -291,6 +291,15 @@ export function checkShowAnswer(q, given) {
 }
 
 // ---------- Rundenpunkte (Kandidaten, Quiz) ----------
+// Punkte nach Antwortzeit: je schneller richtig, desto mehr. Keine runden Zahlen.
+// Lehrer bekommen mehr Punkte als Schüler, weil es weniger Lehrer gibt.
+export function timePoints(takenMs, limitMs, role) {
+  const limit = Math.max(1, Number(limitMs) || 1);
+  const used = Math.max(0, Math.min(limit, Number(takenMs) || 0));
+  const frac = used / limit; // 0 = sofort, 1 = genau am Zeitende
+  const base = role === ROLE_STUDENT ? 97 - 67 * frac : 149 - 89 * frac;
+  return Math.max(role === ROLE_STUDENT ? 23 : 37, Math.round(base));
+}
 export function roundPoints(q, given) {
   if (q.typ === "estimate") return estimatePoints(given, q.loesung);
   return checkShowAnswer(q, given) ? 100 : 0;
