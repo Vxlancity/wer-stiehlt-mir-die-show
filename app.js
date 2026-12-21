@@ -114,7 +114,6 @@ let j = null,
   W = 0;
 const te = new Set();
 let landingDemo = null,
-  landingQuipTimer = 0,
   lastTickSec = -1,
   seenReactions = new Set(),
   lastReactionSfx = 0,
@@ -167,12 +166,7 @@ const LANDING_DEMO = [
   { id: "demo-4", name: "Frau Berg", role: "teacher", avatar: "21", score: 300 },
   { id: "demo-5", name: "Herr Klein", role: "teacher", avatar: "25", score: 200 },
 ];
-const LANDING_QUIPS = [
-  "Die leichten Fünf: 5 Fragen, 25 Sekunden.",
-  "Duell-Frage: Die Besten beider Teams treten direkt an.",
-  "Schätzfrage: Je näher an der Lösung, desto mehr Punkte.",
-  "Im Finale entscheidet eine Münze.",
-];
+const LANDING_HINT = "Die leichten Fünf: 5 Fragen, 25 Sekunden.";
 function updateSoundButton() {
   const e = m("#soundToggle");
   e &&
@@ -207,11 +201,9 @@ function startLandingDemo() {
       landingDemo = null;
     }
   const q = m("#landingQuip");
-  q && (q.textContent = LANDING_QUIPS[0]);
+  q && (q.textContent = LANDING_HINT);
 }
 function stopLandingDemo() {
-  clearInterval(landingQuipTimer);
-  landingQuipTimer = 0;
   if (landingDemo) {
     try {
       landingDemo.stop();
@@ -2532,9 +2524,9 @@ function Lt(e) {
 }
 function We(e) {
   return e === "student-win"
-    ? "Die Klasse jubelt!"
+    ? "Team Schüler gewinnt"
     : e === "teacher-win"
-      ? "Die Lehrer jubeln!"
+      ? "Team Lehrer gewinnt"
       : "Auf der Bühne";
 }
 function he(e) {
@@ -2543,7 +2535,7 @@ function he(e) {
 function tafelHTML() {
   return (
     '<div class="tafel-slide tafel-spectator"><div class="tafel-spectator-show"><div class="tafel-spectator-head"><div class="tafel-head-row"><h2 id="tafelShowTitle" class="tafel-title" role="heading" aria-level="2">Auf der Bühne</h2><span class="tafel-tag">Live-Tafel</span></div><p id="tafelLiveStatus" class="tafel-live-status" aria-live="off"></p></div>' +
-    '<div class="tafel-show-stage"><canvas id="tafel3d" class="tafel-3d" role="img" aria-label="Pixel-Art-Show in 3D mit allen Figuren auf der Bühne"></canvas><span class="tafel-3d-badge">3D-Kamera · Live</span><div id="tafelEinlauf" class="tafel-einlauf hidden" aria-live="polite"></div><div id="tafelDuel" class="tafel-duel hidden" aria-live="off"></div><div id="tafelDuelRead" class="tafel-duel-read hidden"><span class="td-read-badge">Duell · nur auf der Tafel</span><h3 class="td-read-title">Duell: Wer weiß die Antwort?</h3><p class="td-read-sub"></p><p class="td-read-live"><span class="td-read-dot" aria-hidden="true"></span>Live auf der Tafel – du siehst die Frage exklusiv.</p></div><div id="tafelComment" class="tafel-comment hidden" aria-live="off"></div><div id="tafelReactions" class="tafel-reactions-layer" aria-hidden="true"></div>' +
+    '<div class="tafel-show-stage"><canvas id="tafel3d" class="tafel-3d" role="img" aria-label="Pixel-Art-Show in 3D mit allen Figuren auf der Bühne"></canvas><span class="tafel-3d-badge">3D-Bühne</span><div id="tafelEinlauf" class="tafel-einlauf hidden" aria-live="polite"></div><div id="tafelDuel" class="tafel-duel hidden" aria-live="off"></div><div id="tafelDuelRead" class="tafel-duel-read hidden"><span class="td-read-badge">Duell · nur auf der Tafel</span><h3 class="td-read-title">Duell: Wer weiß die Antwort?</h3><p class="td-read-sub"></p><p class="td-read-live"><span class="td-read-dot" aria-hidden="true"></span>Live auf der Tafel – du siehst die Frage exklusiv.</p></div><div id="tafelComment" class="tafel-comment hidden" aria-live="off"></div><div id="tafelReactions" class="tafel-reactions-layer" aria-hidden="true"></div>' +
     '<div id="tafelHud" class="tafel-hud"><div class="tafel-hud-top"><span id="tafelHudRound" class="tafel-hud-pill tafel-hud-round"></span><span id="tafelHudCat" class="tafel-hud-pill tafel-hud-cat"></span><span id="tafelHudDots" class="tafel-hud-dots" aria-hidden="true"></span><span id="tafelHudQLabel" class="tafel-hud-pill tafel-hud-qlabel"></span></div><div id="tafelHudQ" class="tafel-hud-headline"></div><div class="tafel-hud-timer"><div class="tafel-timer-track"><div id="showTimerFill" class="show-timer-fill tafel-timer-fill"></div><span id="showTimerText" class="show-timer-text tafel-timer-text">…</span></div><div class="tafel-hud-count"><strong id="answeredCount">0</strong><span class="sep">/</span><span id="playerCount">0</span><span class="tafel-hud-count-label">haben geantwortet</span></div></div></div>' +
     '<div id="tafelChamp" class="tafel-champ hidden" aria-live="off"></div>' +
     '<div id="tafelQuestion" class="tafel-qcard hidden"><p id="tafelQKicker" class="tafel-q-kicker"></p><p id="tafelQText" class="tafel-q-text"></p><p id="tafelQSol" class="tafel-q-sol hidden"></p><div id="tafelReveal" class="tafel-reveal hidden"></div><p id="tafelQNote" class="tafel-q-note hidden"></p></div>' +
