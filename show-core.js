@@ -24,15 +24,20 @@ export const SKIN_COUNT = 30;
 export const MAX_PLAYERS = 30; // Kandidaten + Lehrer; Zuschauer zählen nicht mit
 export const MAX_TEACHERS = 3; // so viele Lehrer dürfen mitspielen
 
-// Teamwertung: Punkte aller Schüler gegen Punkte aller Lehrer.
+// Teamwertung: Durchschnittspunkte pro Spieler. So ist es egal, ob 15 Schüler
+// gegen 1 Lehrer oder 1 Schüler gegen 1 Lehrer spielen: Jede Person zählt gleich.
 export function teamScores(players) {
-  let students = 0, teachers = 0, studentScore = 0, teacherScore = 0;
+  let students = 0, teachers = 0, studentSum = 0, teacherSum = 0;
   for (const p of Array.isArray(players) ? players : []) {
     if (!p) continue;
-    if (p.role === ROLE_STUDENT) { students++; studentScore += Number(p.score) || 0; }
-    else if (p.role === ROLE_TEACHER) { teachers++; teacherScore += Number(p.score) || 0; }
+    if (p.role === ROLE_STUDENT) { students++; studentSum += Number(p.score) || 0; }
+    else if (p.role === ROLE_TEACHER) { teachers++; teacherSum += Number(p.score) || 0; }
   }
-  return { students, teachers, studentScore, teacherScore };
+  return {
+    students, teachers, studentSum, teacherSum,
+    studentScore: students ? Math.round(studentSum / students) : 0,
+    teacherScore: teachers ? Math.round(teacherSum / teachers) : 0
+  };
 }
 
 // ---------- Namens-Show vor jeder Runde ----------
@@ -292,13 +297,12 @@ export function checkShowAnswer(q, given) {
 
 // ---------- Rundenpunkte (Kandidaten, Quiz) ----------
 // Punkte nach Antwortzeit: je schneller richtig, desto mehr. Keine runden Zahlen.
-// Lehrer bekommen mehr Punkte als Schüler, weil es weniger Lehrer gibt.
-export function timePoints(takenMs, limitMs, role) {
+// Für alle gleich: Schüler und Lehrer bekommen für die gleiche Leistung gleich viel.
+export function timePoints(takenMs, limitMs) {
   const limit = Math.max(1, Number(limitMs) || 1);
   const used = Math.max(0, Math.min(limit, Number(takenMs) || 0));
   const frac = used / limit; // 0 = sofort, 1 = genau am Zeitende
-  const base = role === ROLE_STUDENT ? 97 - 67 * frac : 149 - 89 * frac;
-  return Math.max(role === ROLE_STUDENT ? 23 : 37, Math.round(base));
+  return Math.max(23, Math.round(97 - 67 * frac));
 }
 export function roundPoints(q, given) {
   if (q.typ === "estimate") return estimatePoints(given, q.loesung);

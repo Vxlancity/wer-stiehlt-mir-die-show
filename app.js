@@ -27,7 +27,7 @@ const m = (e) => document.querySelector(e),
     "Bei „Wer stiehlt mir die Show?“ spielen alle Schüler gegen bis zu drei Lehrer.",
     "Die leichten Fünf: 5 einfache Fragen, 25 Sekunden pro Frage. Punkte gibt es nach Antwortzeit.",
     "In den drei Kategorien gibt es je 5 Fragen und 30 Sekunden Zeit.",
-    "Richtig und schnell bringt mehr Punkte als richtig und langsam. Lehrer bekommen mehr Punkte für richtige Antworten als Schüler.",
+    "Richtig und schnell bringt mehr Punkte als richtig und langsam. Alle bekommen gleich viele Punkte. Für das Team zählt der Durchschnitt pro Spieler.",
     "Im Finale „Münzen oder nicht“ tritt der beste Schüler gegen den besten Lehrer an.",
     "Zweifeln kostet eine Münze. Nur wenn die Antwort des Lehrers falsch ist, bleibt sie dir erhalten.",
     "Zweifelst du nicht, bekommt der Lehrer den Punkt sicher.",
@@ -174,7 +174,7 @@ const LANDING_QUIPS = [
   "Lehrer gegen Klasse: Wer holt die Punkte?",
   "Schätzfrage: Je näher an der Lösung, desto mehr Punkte.",
   "Im Finale entscheidet eine Münze, wem die Show gehört.",
-  "Richtig getippt? Punkte gibt es nach Antwortzeit – und Lehrer bekommen mehr.",
+  "Richtig getippt? Punkte gibt es nach Antwortzeit – für alle gleich viel.",
 ];
 function updateSoundButton() {
   const e = m("#soundToggle");
@@ -1156,8 +1156,8 @@ function E(e) {
     c && (c.textContent = duel ? 2 : e.show.playerCount);
     const tt = e.teams || {};
     const hide = scoreHidden(e);
-    const sV = hide ? "–" : String((tt.students && tt.students.score) || 0);
-    const tV = hide ? "–" : String((tt.teachers && tt.teachers.score) || 0);
+    const sV = hide ? "–" : "Ø " + ((tt.students && tt.students.score) || 0);
+    const tV = hide ? "–" : "Ø " + ((tt.teachers && tt.teachers.score) || 0);
     const sEl = document.getElementById("teamScoreStudents");
     sEl && sEl.textContent !== sV && (sEl.textContent = sV);
     const tEl = document.getElementById("teamScoreTeachers");
@@ -1703,7 +1703,7 @@ function gt(e) {
 age: Tippe eine Zahl" +
         (e.einheit ? " in " + e.einheit : "") +
         ". Je näher dran, desto mehr Punkte."
-      : "Tippe deine Antwort ein, drücke Enter und warte dann auf die Auflösung. Punkte gibt es nach Antwortzeit, Lehrer bekommen mehr als Schüler."
+      : "Tippe deine Antwort ein, drücke Enter und warte dann auf die Auflösung. Punkte gibt es nach Antwortzeit, für alle gleich viel."
     : "";
 }
 function teamTotals(e) {
@@ -1723,10 +1723,10 @@ function teamKey(e) {
 function teamBarHtml(e) {
   const t = teamTotals(e);
   return (
-    '<div class="team-bar" aria-label="Spielstand: Schüler gegen Lehrer">' +
-    '<div class="team-side students"><span class="team-dot" aria-hidden="true"></span><span class="team-name">Schüler</span><strong id="teamScoreStudents">' + (scoreHidden(e) ? "–" : t.students) + "</strong></div>" +
+    '<div class="team-bar" aria-label="Spielstand im Schnitt pro Spieler: Schüler gegen Lehrer" title="Durchschnitt pro Spieler">' +
+    '<div class="team-side students"><span class="team-dot" aria-hidden="true"></span><span class="team-name">Schüler</span><strong id="teamScoreStudents">' + (scoreHidden(e) ? "–" : "Ø " + t.students) + "</strong></div>" +
     '<span class="team-vs" aria-hidden="true">:</span>' +
-    '<div class="team-side teachers"><strong id="teamScoreTeachers">' + (scoreHidden(e) ? "–" : t.teachers) + '</strong><span class="team-name">Lehrer</span><span class="team-dot" aria-hidden="true"></span></div>' +
+    '<div class="team-side teachers"><strong id="teamScoreTeachers">' + (scoreHidden(e) ? "–" : "Ø " + t.teachers) + '</strong><span class="team-name">Lehrer</span><span class="team-dot" aria-hidden="true"></span></div>' +
     "</div>"
   );
 }
@@ -1937,8 +1937,8 @@ function Be(e, t) {
       commentHtml(n) +
       l +
       '<p class="hint center">' +
-      (c ? "Schätzfrage: Je näher an der Lösung, desto mehr Punkte (Lehrer × 1,5). " : "") +
-      "Punkte nach Antwortzeit: je schneller richtig, desto mehr. Lehrer bekommen mehr Punkte als Schüler.</p>" +
+      (c ? "Schätzfrage: Je näher an der Lösung, desto mehr Punkte. " : "") +
+      "Punkte nach Antwortzeit: je schneller richtig, desto mehr. Für alle gleich viel.</p>" +
       '<p class="show-winner-line">' +
       d +
       '</p><ul class="show-results">' +
@@ -2470,8 +2470,8 @@ function tafelRankHtml(e) {
         "</ol>"
       : '<p class="tafel-empty-p">Noch keine ' + (role === "teacher" ? "Lehrer" : "Schüler") + ".</p>";
   return (
-    '<div class="tafel-team-block students"><h4><span>Team Schüler</span><strong>' + tot.students + ' Pkt.</strong></h4>' + list(students, "student") + "</div>" +
-    '<div class="tafel-team-block teachers"><h4><span>Team Lehrer</span><strong>' + tot.teachers + ' Pkt.</strong></h4>' + list(teachers, "teacher") + "</div>"
+    '<div class="tafel-team-block students"><h4><span>Team Schüler</span><strong>Ø ' + tot.students + ' Pkt.</strong></h4>' + list(students, "student") + "</div>" +
+    '<div class="tafel-team-block teachers"><h4><span>Team Lehrer</span><strong>Ø ' + tot.teachers + ' Pkt.</strong></h4>' + list(teachers, "teacher") + "</div>"
   );
 }
 function doubtOutcomeText(d) {
@@ -2875,7 +2875,7 @@ function updateTafel(e, force) {
       qNote = "Podium nach Runde " + a.roundNo + ": Platz 1–3 stehen auf der Bühne.";
       noteVisible = !0;
     } else if (q && q.typ === "estimate") {
-      qNote = "Schätzfrage: je näher an der Lösung, desto mehr Punkte (Lehrer × 1,5).";
+      qNote = "Schätzfrage: je näher an der Lösung, desto mehr Punkte.";
       noteVisible = !0;
     }
     announce = "Auflösung. Richtige Antwort: " + a.solution + ". " + (winners.length ? "Beste: " + winners.join(", ") : "Niemand hatte die richtige Antwort.") + (pod ? " Podium nach Runde " + a.roundNo + "." : "");

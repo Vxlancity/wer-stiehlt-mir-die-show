@@ -16,7 +16,8 @@ Live-Quiz für die ganze Klasse, das komplett im Browser läuft – ohne Anmeldu
 
 - **Runde 1:** „Die leichten Fünf“ – 5 Fragen, 25 Sekunden
 - **Runde 2–4:** drei Kategorien – je 5 Fragen, 30 Sekunden, inklusive Schätzfragen
-- **Punkte:** Eine richtige Antwort gibt Punkte nach Antwortzeit: je schneller, desto mehr. Es gibt keine runden Zahlen wie 100, 200 oder 300. Lehrer bekommen mehr Punkte als Schüler, weil es weniger Lehrer gibt. Schätzfragen geben Punkte nach Nähe zur Lösung (Lehrer × 1,5). Die Punkte einer Frage erscheinen erst bei der Auflösung, nicht während der Frage.
+- **Punkte:** Eine richtige Antwort gibt Punkte nach Antwortzeit: je schneller, desto mehr. Es gibt keine runden Zahlen wie 100, 200 oder 300. Schüler und Lehrer bekommen für die gleiche Leistung gleich viel. Schätzfragen geben Punkte nach Nähe zur Lösung. Die Punkte einer Frage erscheinen erst bei der Auflösung, nicht während der Frage.
+- **Fair:** Die Teamwertung nutzt den Durchschnitt pro Spieler. So ist es egal, ob 15 Schüler gegen 1 Lehrer oder 1 Schüler gegen 1 Lehrer spielen.
 - **Duell-Fragen:** In jeder Kategorie-Runde ist die letzte Frage ein Duell. Die besten Schüler und der beste Lehrer treten direkt gegeneinander an – nur die beiden antworten. Punkte gibt es wie überall nach Antwortzeit (Schätzfragen nach Nähe zur Lösung).
   Die Duell-Frage wird live auf der Tafel hervorgehoben (Duell-Effekt). Alle anderen sehen statt der Frage ein Sperrbild: „Schau an die Tafel!“ – nur die Zuschauer-Tafel zeigt die Frage.
 - **Finale „Münzen oder nicht“:** der beste Kandidat gegen den Moderator, mit 3 Münzen und Ziel 5 Punkten
@@ -30,9 +31,17 @@ Live-Quiz für die ganze Klasse, das komplett im Browser läuft – ohne Anmeldu
 - **Kommentare:** Die Show-Leitung kommentiert jede Auflösung mit einem Spruch.
 - **Finale:** Trommelwirbel bei der Entscheidung, Fanfare und Konfetti für den Sieger.
 
+## Rechtliches
+
+- `impressum.html` und `datenschutz.html` – Impressum und Datenschutzerklärung. Beide Seiten sind im Footer jeder Ansicht verlinkt.
+- Keine Cookies, kein Tracking, keine externen Schriftarten. Schriften kommen als Systemschriften vom Gerät.
+- Hosting: GitHub Pages, HTTPS erzwungen. Im Browser wird nur die Toneinstellung gespeichert (`localStorage`).
+- **Noch auszufüllen:** Name, Straße und Ort der verantwortlichen Person in `impressum.html` und `datenschutz.html` (Klassen `todo-name`, `todo-street`, `todo-city`).
+
 ## Dateien
 
 - `index.html`, `style.css`, `app.js` – die Seite. `app.js` ist der minifizierte Build der lesbaren Quelle `public/app.js` aus dem Projekt.
+- `impressum.html`, `datenschutz.html` – Rechtstexte.
 - `engine.js`, `p2p.js`, `show-core.js`, `skins.js`, `tafel3d.js`, `sound.js` – Spiellogik, Live-Verbindung, Show-Regeln, Pixel-Figuren, 3D-Bühne, Ton und Musik.
 - Alles liegt im Wurzelverzeichnis, weil GitHub Pages direkt daraus veröffentlicht.
 

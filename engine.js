@@ -346,11 +346,10 @@ export class Room {
     let pts = 0;
     if (q.typ === "estimate") {
       pts = estimatePoints(answer, q.loesung);
-      if (pts > 0 && player.role === ROLE_TEACHER) pts = Math.round(pts * 1.5);
     } else if (checkShowAnswer(q, answer)) {
-      // Punkte nach Antwortzeit: je schneller richtig, desto mehr. Lehrer bekommen mehr.
+      // Punkte nach Antwortzeit: je schneller richtig, desto mehr. Für alle gleich.
       const taken = Math.min(limitMs, Math.max(0, now - startsAt));
-      pts = timePoints(taken, limitMs, player.role);
+      pts = timePoints(taken, limitMs);
     }
     if (this.answers.some((a) => a.round === this.round && a.qindex === this.qindex && a.playerId === player.id)) {
       return fail(409, "Du hast schon geantwortet.");

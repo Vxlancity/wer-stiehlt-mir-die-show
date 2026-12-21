@@ -21,9 +21,9 @@
   --green: #1f7a43;
   --green-soft: #eaf7ee;
   --radius: 16px;
-  --font-body: "Nunito", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-display: "Fraunces", "Iowan Old Style", Georgia, "Times New Roman", serif;
-  --font-hand: "Kalam", "Segoe Print", "Bradley Hand", cursive;
+  --font-body: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
+  --font-display: "Iowan Old Style", "Palatino Linotype", Georgia, "Times New Roman", serif;
+  --font-hand: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive;
   --font-mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
   --ease: cubic-bezier(0.22, 0.8, 0.3, 1);
 }
@@ -2697,4 +2697,85 @@ body.in-room .app { padding-bottom: 96px; }
   .duel-side-info em { font-size: 0.66rem; }
   .hero-stage-badge { top: 8px; left: 8px; font-size: 0.56rem; padding: 4px 9px; }
   .hero-quip { bottom: 10px; padding: 8px 12px; font-size: 0.82rem; }
+}
+
+/* ---------- Rechtliches ---------- */
+.legal-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 12px calc(22px + env(safe-area-inset-bottom, 0px));
+  font-size: 0.8rem;
+  color: var(--ink-mute);
+}
+.legal-foot a,
+.legal-page a {
+  color: var(--ink);
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.privacy-hint {
+  margin-top: 10px;
+  padding: 9px 12px;
+  border: 1.5px dashed var(--line);
+  border-radius: 12px;
+  background: var(--paper-3);
+  font-size: 0.78rem;
+}
+.legal-page {
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 26px 18px 48px;
+}
+.legal-page h1 {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 4vw, 2.2rem);
+  font-weight: 800;
+  color: var(--ink);
+}
+.legal-page h2 {
+  margin: 26px 0 8px;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+.legal-page p,
+.legal-page li {
+  font-size: 0.9rem;
+  line-height: 1.65;
+}
+.legal-page ul {
+  padding-left: 20px;
+  margin: 8px 0;
+}
+.legal-card {
+  background: var(--paper-2);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  box-shadow: 4px 4px 0 rgba(27, 28, 32, 0.16);
+  padding: clamp(18px, 4vw, 34px);
+}
+.legal-back {
+  display: inline-block;
+  margin-bottom: 14px;
+  font-size: 0.82rem;
+}
+.legal-note {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--red);
+  border-radius: 10px;
+  background: var(--red-soft);
+  color: var(--red-dark);
+  font-size: 0.82rem;
+}
+.legal-updated {
+  margin-top: 18px;
+  font-size: 0.78rem;
+  color: var(--ink-mute);
 }
