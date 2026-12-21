@@ -36,7 +36,6 @@ Live-Quiz für die ganze Klasse, das komplett im Browser läuft – ohne Anmeldu
 - `impressum.html` und `datenschutz.html` – Impressum und Datenschutzerklärung. Beide Seiten sind im Footer jeder Ansicht verlinkt.
 - Keine Cookies, kein Tracking, keine externen Schriftarten. Schriften kommen als Systemschriften vom Gerät.
 - Hosting: GitHub Pages, HTTPS erzwungen. Im Browser wird nur die Toneinstellung gespeichert (`localStorage`).
-- **Noch auszufüllen:** Name, Straße und Ort der verantwortlichen Person in `impressum.html` und `datenschutz.html` (Klassen `todo-name`, `todo-street`, `todo-city`).
 
 ## Dateien
 
