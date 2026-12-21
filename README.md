@@ -15,7 +15,7 @@ Live-Quiz für die ganze Klasse, das komplett im Browser läuft – ohne Anmeldu
 ## Ablauf der Show
 
 - **Runde 1:** „Die leichten Fünf“ – 5 Fragen, 25 Sekunden
-- **Runde 2–4:** drei Kategorien – je 5 Fragen, 30 Sekunden, inklusive Schätzfragen
+- **Runde 2–4:** drei Kategorien – je 5 Fragen, 30 Sekunden. Der Host wählt drei aus 14 Themen: Besserwisser, Kopfrechnen, Wort-Salat, Dran riechen, Detektiv, Tierwelt, Weltreise, Zeitreise, Hitparade, Stadion, Tüfteln, English please, Natur & Wissenschaft und Schätzfrage.
 - **Punkte:** Eine richtige Antwort gibt Punkte nach Antwortzeit: je schneller, desto mehr. Es gibt keine runden Zahlen wie 100, 200 oder 300. Schüler und Lehrer bekommen für die gleiche Leistung gleich viel. Schätzfragen geben Punkte nach Nähe zur Lösung. Die Punkte einer Frage erscheinen erst bei der Auflösung, nicht während der Frage.
 - **Fair:** Die Teamwertung nutzt den Durchschnitt pro Spieler. So ist es egal, ob 15 Schüler gegen 1 Lehrer oder 1 Schüler gegen 1 Lehrer spielen.
 - **Duell-Fragen:** In jeder Kategorie-Runde ist die letzte Frage ein Duell. Die besten Schüler und der beste Lehrer treten direkt gegeneinander an – nur die beiden antworten. Punkte gibt es wie überall nach Antwortzeit (Schätzfragen nach Nähe zur Lösung).

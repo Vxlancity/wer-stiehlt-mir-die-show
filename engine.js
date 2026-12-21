@@ -66,7 +66,7 @@ function planRounds(settings) {
 }
 function buildFinaleQuestions() {
   const pool = [];
-  const cats = ["schlau", "rechnen", "wort", "raten", "detektiv", "schaetzen"];
+  const cats = KAT_POOL.map((k) => k.key);
   for (const c of cats) for (const q of kategorieFragen(c)) pool.push({ ...q, kategorie: c });
   return shuffleCopy(pool).slice(0, FINALE_MAX);
 }

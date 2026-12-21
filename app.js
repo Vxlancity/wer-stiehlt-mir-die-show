@@ -1594,7 +1594,9 @@ n><section class="card"><h2>Show-Einstellungen</h2><div class="field-label">Spie
     r(e.settings.hostName) +
     '" autocomplete="off" spellcheck="false"><button type="button" class="btn ghost small" data-action="hostname">Speichern</button></div></div>' +
     f +
-    '<div class="field-label cat-label">Kategorien für die Runden 2–4</div><p class="hint cat-hint">Runde 1 sind immer „Die leichten Fünf“.</p><div class="cat-slots">' +
+    '<div class="field-label cat-label">Kategorien für die Runden 2–4</div><p class="hint cat-hint">Runde 1 sind immer „Die leichten Fünf“. Wähle drei verschiedene Themen aus ' +
+    e.catPool.length +
+    '.</p><div class="cat-slots">' +
     u +
     '</div\
 ><p class="cat-order-line">Reihenfolge: ' +
