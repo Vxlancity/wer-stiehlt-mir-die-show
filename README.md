@@ -26,9 +26,9 @@ Live-Quiz für die ganze Klasse, das komplett im Browser läuft – ohne Anmeldu
 ## Show-Upgrade
 
 - **Ton:** Effekte (Tick, Trommelwirbel, Fanfare, Konfetti-Knall) und leise Studio-Musik, komplett im Browser erzeugt. Der Knopf oben rechts schaltet den Ton aus.
-- **Startseite:** Hero-Bühne mit 3D-Figuren, Scheinwerfern, Laufband und wechselnden Moderator-Sprüchen.
-- **Reaktionen:** 🔥 😂 👏 🤯 ❤️ – Spieler, Host und Zuschauer schicken sie live, sie schweben über den Bildschirm und die Live-Tafel.
-- **Kommentare:** Die Show-Leitung kommentiert jede Auflösung mit einem Spruch.
+- **Startseite:** Bühne mit 3D-Figuren, Laufband und einem kurzen Hinweis zur Show.
+- **Reaktionen:** Fünf Emoji-Reaktionen – Spieler, Host und Zuschauer schicken sie live, sie schweben über den Bildschirm und die Live-Tafel.
+- **Kommentare:** Die Show-Leitung kommentiert jede Auflösung mit einem kurzen Satz.
 - **Finale:** Trommelwirbel bei der Entscheidung, Fanfare und Konfetti für den Sieger.
 
 ## Rechtliches

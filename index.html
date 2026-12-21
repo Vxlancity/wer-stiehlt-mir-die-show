@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#f4eee0">
-<meta name="description" content="Wer stiehlt mir die Show? – Das Live-Quiz fürs Klassenzimmer: Alle Schüler spielen gegen bis zu 3 Lehrer, in Duell-Fragen treten die Besten direkt gegeneinander an. Im Finale fallen die Münzen. Mit Ton, Reaktionen und 3D-Bühne – direkt im Browser, ohne Anmeldung.">
+<meta name="description" content="Wer stiehlt mir die Show? – Ein Live-Quiz fürs Klassenzimmer. Schüler spielen gegen bis zu drei Lehrer. Antworten werden getippt, die Punkte richten sich nach der Antwortzeit. Läuft im Browser, ohne Anmeldung.">
 <title>Wer stiehlt mir die Show? – Das Klassenzimmer-Quiz</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20x1='0'%20y1='0'%20x2='1'%20y2='1'%3E%3Cstop%20offset='0'%20stop-color='%23ffd45a'/%3E%3Cstop%20offset='1'%20stop-color='%23ff9d3f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width='64'%20height='64'%20rx='16'%20fill='%230b0c1c'/%3E%3Ccircle%20cx='32'%20cy='32'%20r='19'%20fill='url(%23g)'/%3E%3Cpath%20d='M27%2023v9.5L24%2026l-2.5%206.5L25%2037v4h14v-4l3.5-4.5L40%2026l-3%206.5V23z'%20fill='%231a1206'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="./style.css">
@@ -12,37 +12,27 @@
 <body>
 <div class="studio-ticker" aria-hidden="true">
   <div class="studio-ticker-track">
-    <span>🎬 Live-Quiz fürs Klassenzimmer</span><span>⚡ Die leichten Fünf</span><span>🏆 3 Kategorien</span><span>🤝 Duell-Fragen: Schüler gegen Lehrer</span><span>🪙 Münzen-Finale</span><span>📣 Reaktionen live</span><span>🎵 Ton an</span>
-    <span>🎬 Live-Quiz fürs Klassenzimmer</span><span>⚡ Die leichten Fünf</span><span>🏆 3 Kategorien</span><span>🤝 Duell-Fragen: Schüler gegen Lehrer</span><span>🪙 Münzen-Finale</span><span>📣 Reaktionen live</span><span>🎵 Ton an</span>
+    <span>Live-Quiz fürs Klassenzimmer</span><span>Die leichten Fünf</span><span>3 Kategorien</span><span>Duell-Fragen: Schüler gegen Lehrer</span><span>Münzen-Finale</span><span>Reaktionen live</span><span>Ton an</span>
+    <span>Live-Quiz fürs Klassenzimmer</span><span>Die leichten Fünf</span><span>3 Kategorien</span><span>Duell-Fragen: Schüler gegen Lehrer</span><span>Münzen-Finale</span><span>Reaktionen live</span><span>Ton an</span>
   </div>
 </div>
-<button id="soundToggle" class="sound-toggle" type="button" aria-pressed="true" title="Ton an oder aus">🔊 Ton an</button>
+<button id="soundToggle" class="sound-toggle" type="button" aria-pressed="true" title="Ton an oder aus">Ton an</button>
 <div class="app">
   <header class="brand">
-    <p class="brand-kicker"><span class="kicker-dot" aria-hidden="true"></span>Klassenzimmer-Show · 30 Plätze · Echtzeit</p>
+    <p class="brand-kicker">Klassenzimmer-Show · 30 Plätze · Echtzeit</p>
     <h1 class="brand-title">Wer stiehlt <em>mir</em> die Show?</h1>
-    <p class="brand-sub">Das Quiz-Studio fürs Klassenzimmer: Alle Schüler spielen gegen bis zu drei Lehrer. In drei Duell-Fragen treten die Besten direkt gegeneinander an – und im Finale entscheidet eine Münze, wem die Show gehört.</p>
+    <p class="brand-sub">Ein Live-Quiz fürs Klassenzimmer: Alle Schüler spielen gegen bis zu drei Lehrer. In drei Duell-Fragen treten die Besten direkt gegeneinander an. Im Finale entscheidet eine Münze.</p>
     <div class="hero-cta">
-      <button type="button" id="btnHeroStart" class="btn primary hero-btn">🎬 Show als Host starten</button>
-      <button type="button" id="btnHeroJoin" class="btn ghost hero-btn">🎟️ Mit Code beitreten</button>
-    </div>
-    <div class="brand-chips" aria-hidden="true">
-      <span class="pill">Bis zu 30 Spieler</span>
-      <span class="pill">Schüler gegen bis zu 3 Lehrer</span>
-      <span class="pill">Duell-Fragen</span>
-      <span class="pill">Reaktionen live</span>
-      <span class="pill">Münzen-Finale</span>
+      <button type="button" id="btnHeroStart" class="btn primary hero-btn">Show als Host starten</button>
+      <button type="button" id="btnHeroJoin" class="btn ghost hero-btn">Mit Code beitreten</button>
     </div>
   </header>
 
   <section id="landing" class="view">
     <div class="hero-stage">
-      <div class="hero-stage-glow" aria-hidden="true"></div>
-      <div class="hero-pot hero-pot-a" aria-hidden="true"></div>
-      <div class="hero-pot hero-pot-b" aria-hidden="true"></div>
       <canvas id="landingStage" class="hero-stage-canvas" aria-hidden="true"></canvas>
-      <span class="hero-stage-badge">● Live aus dem Studio</span>
-      <p id="landingQuip" class="hero-quip" aria-live="off">„Die leichten Fünf“ – 5 Fragen, 25 Sekunden, volle Konzentration!</p>
+      <span class="hero-stage-badge">Live</span>
+      <p id="landingQuip" class="hero-quip" aria-live="off">Die leichten Fünf: 5 Fragen, 25 Sekunden.</p>
     </div>
 
     <div class="landing-grid">
@@ -52,16 +42,16 @@
         </div>
         <span class="card-stamp">Für den Host</span>
         <h2>Show starten</h2>
-        <p class="card-text">Du bist Show-Leitung: Du wählst die Kategorien, teilst die Rollen zu und startest die Sendung. Du entscheidest auch, ob du selbst als Schüler oder Lehrer mitspielst.</p>
+        <p class="card-text">Du leitest die Show: Du wählst die Kategorien, teilst die Rollen zu und startest die Sendung. Du kannst selbst als Schüler oder Lehrer mitspielen.</p>
         <ul class="facts">
           <li>Bis zu 30 Spieler – alle Schüler gegen bis zu 3 Lehrer</li>
-          <li>⚡ Duell-Fragen: Die Besten aus beiden Teams treten direkt an</li>
-          <li>📣 Live-Reaktionen: 🔥 😂 👏 🤯 ❤️ für die ganze Klasse</li>
-          <li>🎵 Ton, Musik und 3D-Bühne mit Einlauf</li>
+          <li>Duell-Fragen: Die Besten beider Teams treten direkt an</li>
+          <li>Live-Reaktionen für die ganze Klasse</li>
+          <li>Ton, Musik und 3D-Bühne mit Einlauf</li>
           <li>Die leichten Fünf · 3 Kategorien · Münzen-Finale</li>
         </ul>
         <button id="btnCreate" class="btn primary big" type="button">Show als Host erstellen</button>
-        <p class="hint center">Dein Browser ist das Studio – der Host-Tab bleibt einfach geöffnet.</p>
+        <p class="hint center">Dein Browser-Tab ist das Studio und bleibt geöffnet.</p>
       </section>
 
       <section class="card landing-card join-card">
@@ -78,8 +68,8 @@
           <div id="joinError" class="form-error" role="alert"></div>
           <button type="submit" id="btnJoin" class="btn primary big">Beitreten</button>
         </form>
-        <p class="hint privacy-hint">Mit dem Beitritt werden dein Name und deine Antworten nur im Browser verarbeitet und live an die Show sowie an öffentliche MQTT-Server gesendet. Keine Anmeldung, keine Cookies, kein Tracking. Mehr in der <a href="./datenschutz.html">Datenschutzerklärung</a>.</p>
-        <p class="hint">Deine Rolle (Schüler, Lehrer oder Zuschauer) bekommst du vom Host. Als Zuschauer siehst du die Live-Tafel sofort im Vollbild mit 3D-Bühne und Einlauf; als Schüler oder Lehrer wartest du in der Lobby, bis die Show startet. Du kannst auch später noch als Zuschauer einsteigen.</p>
+        <p class="hint privacy-hint">Mit dem Beitritt werden dein Name und deine Antworten im Browser verarbeitet und live an die Show sowie an öffentliche MQTT-Server gesendet. Keine Anmeldung, keine Cookies, kein Tracking. Mehr in der <a href="./datenschutz.html">Datenschutzerklärung</a>.</p>
+        <p class="hint">Deine Rolle (Schüler, Lehrer oder Zuschauer) bekommst du vom Host. Als Zuschauer siehst du die Live-Tafel sofort im Vollbild. Als Schüler oder Lehrer wartest du in der Lobby, bis die Show startet.</p>
       </section>
     </div>
 
@@ -94,15 +84,15 @@
       </div>
       <div class="flow-step">
         <span class="flow-num">03</span>
-        <div><strong>Antworten tippen &amp; Duell!</strong><p>Kein Multiple Choice: Jede Antwort wird eingetippt. In jeder Kategorie-Runde treten die Besten im direkten Duell an – Punkte gibt es nach Antwortzeit, für alle gleich viel. Schätzfragen geben Punkte nach Nähe zur Lösung. Für die Teamwertung zählt der Durchschnitt pro Spieler, damit eine große Klasse nicht automatisch gegen einen Lehrer gewinnt.</p></div>
+        <div><strong>Antworten tippen &amp; Duell</strong><p>Kein Multiple Choice: Jede Antwort wird eingetippt. In jeder Kategorie-Runde treten die Besten im Duell an. Punkte gibt es nach Antwortzeit, für alle gleich viel. Schätzfragen geben Punkte nach Nähe zur Lösung. Für die Teamwertung zählt der Durchschnitt pro Spieler.</p></div>
       </div>
       <div class="flow-step">
         <span class="flow-num">04</span>
-        <div><strong>Finale &amp; 3D-Bühne</strong><p>Der beste Schüler fordert den besten Lehrer heraus. Zuschauer sehen die 3D-Bühne mit Rangliste im Vollbild; neue Zuschauer laufen ein. Mit Ton und Reaktionen für alle.</p></div>
+        <div><strong>Finale &amp; 3D-Bühne</strong><p>Der beste Schüler fordert den besten Lehrer heraus. Zuschauer sehen die 3D-Bühne mit Rangliste im Vollbild; neue Zuschauer laufen ein.</p></div>
       </div>
     </div>
 
-    <p class="footer-note">Läuft komplett im Browser: Der Host-Tab ist das Studio, alle anderen verbinden sich live dazu. Jede richtige Antwort gibt Punkte nach Antwortzeit – für Schüler und Lehrer gleich viel. Für das Team zählt der Durchschnitt pro Spieler. Schätzfragen geben Punkte nach Nähe zur Lösung. Die Punkte erscheinen erst bei der Auflösung. Im Finale „Münzen oder nicht“ setzt der beste Schüler Münzen, um die Antwort des besten Lehrers anzuzweifeln.</p>
+    <p class="footer-note">Läuft im Browser: Der Host-Tab ist das Studio, alle anderen verbinden sich live dazu. Jede richtige Antwort gibt Punkte nach Antwortzeit – für Schüler und Lehrer gleich viel. Für das Team zählt der Durchschnitt pro Spieler. Schätzfragen geben Punkte nach Nähe zur Lösung. Die Punkte erscheinen erst bei der Auflösung.</p>
   </section>
 
   <section id="room" class="view hidden">
@@ -139,9 +129,9 @@
   <div class="lade-box">
     <div class="lade-lights" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
     <p class="lade-kicker">Wer stiehlt mir die Show?</p>
-    <h2 id="ladeTitel">Bühne wird vorbereitet …</h2>
+    <h2 id="ladeTitel">Show wird vorbereitet …</h2>
     <p id="ladeSub" class="lade-sub"></p>
-    <div class="lade-loading"><span class="spinner"></span><span>Einen Moment bitte …</span></div>
+    <div class="lade-loading"><span class="spinner"></span><span>Einen Moment …</span></div>
     <div class="lade-fact">
       <span class="lade-label">Fakt</span>
       <p id="ladeFact"></p>

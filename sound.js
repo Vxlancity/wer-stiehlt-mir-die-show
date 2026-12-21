@@ -54,7 +54,7 @@ export function isSoundOn() {
   return enabled;
 }
 export function soundLabel() {
-  return enabled ? "🔊 Ton an" : "🔇 Ton aus";
+  return enabled ? "Ton an" : "Ton aus";
 }
 
 // Nach der ersten Berührung aufrufen: weckt den Audio-Kontext und startet wartende Musik.

@@ -115,7 +115,6 @@ let j = null,
 const te = new Set();
 let landingDemo = null,
   landingQuipTimer = 0,
-  landingQuipIdx = 0,
   lastTickSec = -1,
   seenReactions = new Set(),
   lastReactionSfx = 0,
@@ -169,12 +168,10 @@ const LANDING_DEMO = [
   { id: "demo-5", name: "Herr Klein", role: "teacher", avatar: "25", score: 200 },
 ];
 const LANDING_QUIPS = [
-  "„Die leichten Fünf“ – 5 Fragen, 25 Sekunden, volle Konzentration!",
-  "Duell-Frage! Die Besten aus beiden Teams treten direkt gegeneinander an.",
-  "Lehrer gegen Klasse: Wer holt die Punkte?",
+  "Die leichten Fünf: 5 Fragen, 25 Sekunden.",
+  "Duell-Frage: Die Besten beider Teams treten direkt an.",
   "Schätzfrage: Je näher an der Lösung, desto mehr Punkte.",
-  "Im Finale entscheidet eine Münze, wem die Show gehört.",
-  "Richtig getippt? Punkte gibt es nach Antwortzeit – für alle gleich viel.",
+  "Im Finale entscheidet eine Münze.",
 ];
 function updateSoundButton() {
   const e = m("#soundToggle");
@@ -210,16 +207,7 @@ function startLandingDemo() {
       landingDemo = null;
     }
   const q = m("#landingQuip");
-  q &&
-    ((q.textContent = LANDING_QUIPS[0]),
-    clearInterval(landingQuipTimer),
-    (landingQuipTimer = setInterval(() => {
-      landingQuipIdx = (landingQuipIdx + 1) % LANDING_QUIPS.length;
-      q.classList.remove("swap");
-      void q.offsetWidth;
-      q.textContent = LANDING_QUIPS[landingQuipIdx];
-      q.classList.add("swap");
-    }, 4200)));
+  q && (q.textContent = LANDING_QUIPS[0]);
 }
 function stopLandingDemo() {
   clearInterval(landingQuipTimer);
@@ -310,7 +298,7 @@ function resetShowCues() {
 // ---------- Duell-Tafel: Zuschauer lesen mit, alle anderen bekommen ein Sperrbild ----------
 function duelLockOverlayHtml(d) {
   return (
-    '<div class="tafel-sperre"><div class="ts-label">⚡ DUELL-FRAGE</div><div class="ts-title">Schau an die Tafel!</div><div class="ts-vs">' +
+    '<div class="tafel-sperre"><div class="ts-label">DUELL-FRAGE</div><div class="ts-title">Schau an die Tafel!</div><div class="ts-vs">' +
     '<span class="ts-side student">' + r(d.student.name) + '</span><span class="ts-mid">VS</span><span class="ts-side teacher">' + r(d.teacher.name) + "</span></div>" +
     '<div class="ts-hint">Die Frage und die Antwort stehen nur auf der Live-Tafel in der Mitte des Raums. Dieser Bildschirm ist gesperrt, damit niemand sie hier liest.</div></div>'
   );
@@ -325,16 +313,6 @@ function isDuelistId(e, d) {
   const id = e && e.you ? e.you.id : null;
   return !!id && !!d && (d.student.id === id || d.teacher.id === id);
 }
-function makeTafelStageSpark() {
-  const st = document.querySelector(".tafel-show-stage");
-  if (!st || st.classList.contains("duel-mode")) return;
-  const s1 = document.createElement("span");
-  s1.className = "td-spark";
-  const s2 = document.createElement("span");
-  s2.className = "td-spark td-spark-b";
-  st.appendChild(s1);
-  st.appendChild(s2);
-}
 function syncDuelMode(e) {
   const on = duelTafelActive(e);
   const d = lockedDuel(e);
@@ -342,14 +320,10 @@ function syncDuelMode(e) {
   if (key && d && !seenDuels.has(key)) {
     seenDuels.add(key);
     sfx("duel");
-    if (s.role === "player" && !isDuelistId(e, d)) v("⚡ Duell-Frage: " + d.student.name + " gegen " + d.teacher.name + " – schau an die Tafel!", "info");
+    if (s.role === "player" && !isDuelistId(e, d)) v("Duell-Frage: " + d.student.name + " gegen " + d.teacher.name + " – schau an die Tafel!", "info");
   }
   const st = document.querySelector(".tafel-show-stage");
-  if (st) {
-    st.classList.toggle("duel-mode", on);
-    if (on) makeTafelStageSpark();
-    else st.querySelectorAll(".td-spark").forEach((sp) => sp.remove());
-  }
+  if (st) st.classList.toggle("duel-mode", on);
   const rd = document.getElementById("tafelDuelRead");
   if (rd) {
     rd.classList.toggle("read-new", on);
@@ -372,7 +346,7 @@ function duelLockHtml(e, mode) {
   return (
     '<div class="duel-lock" role="dialog" aria-modal="true" aria-label="Duell-Frage – schau an die Tafel"><div class="duel-lock-box">' +
     '<div class="duel-lock-lights" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>' +
-    '<p class="duel-lock-kicker">⚡ Duell-Frage</p>' +
+    '<p class="duel-lock-kicker">Duell-Frage</p>' +
     '<h2 class="duel-lock-title">Schau an die Tafel!</h2>' +
     '<p class="duel-lock-sub">' +
     r(d.student.name) +
@@ -482,36 +456,36 @@ function commentFor(rv) {
   if (rv.duel) {
     const d = rv.duel;
     if (d.winner === "both")
-      return "Duell-Unentschieden! " + d.student.name + " und " + d.teacher.name + " liefern beide ab.";
+      return "Duell unentschieden: " + d.student.name + " und " + d.teacher.name + " haben beide richtig geantwortet.";
     if (d.winner === "student")
-      return "Duell gewonnen! " + d.student.name + " lässt " + d.teacher.name + " stehen – die Klasse jubelt.";
+      return "Duell gewonnen: " + d.student.name + " schlägt " + d.teacher.name + ".";
     if (d.winner === "teacher")
-      return "Duell gewonnen! " + d.teacher.name + " zeigt " + d.student.name + ", wo die Kreide hängt.";
-    return "Duell ohne Sieger! " + d.student.name + " und " + d.teacher.name + " tippen beide daneben.";
+      return "Duell gewonnen: " + d.teacher.name + " schlägt " + d.student.name + ".";
+    return "Duell ohne Sieger: " + d.student.name + " und " + d.teacher.name + " haben beide falsch geantwortet.";
   }
   if (rv.question && rv.question.typ === "estimate") {
     if (!answered.length)
-      return pickLine(["Funkstille! Niemand traut sich zu schätzen.", "Keine einzige Zahl – das Studio hält den Atem an."], seed);
+      return pickLine(["Niemand hat eine Zahl abgegeben.", "Keine Antwort – diesmal gab es keine Punkte."], seed);
     if (!cS && !cT)
-      return pickLine(["Knapp vorbei ist auch daneben – diesmal gab es keine Punkte.", "Alle haben wild geschätzt. Die Lösung lag woanders."], seed);
-    return pickLine(["Gut geschätzt! Die Zahlen liegen nah an der Lösung.", "Schätzen ist Glückssache – heute mit Punkten."], seed);
+      return pickLine(["Keine Zahl lag nah genug an der Lösung.", "Alle Schätzungen lagen daneben."], seed);
+    return pickLine(["Gut geschätzt: Einige Zahlen lagen nah an der Lösung.", "Die Schätzungen passen."], seed);
   }
   if (!answered.length)
-    return pickLine(["Funkstille im Studio! Niemand wollte antworten.", "Der Stift bleibt liegen – keine Antwort eingetippt."], seed);
+    return pickLine(["Niemand hat geantwortet.", "Keine Antwort eingetippt."], seed);
   if (!cS && !cT)
-    return pickLine(["Autsch! Die Frage war wohl zu gemein.", "Alle daneben – der Lehrer grinst, die Klasse auch."], seed);
+    return pickLine(["Keine richtige Antwort.", "Alle lagen daneben."], seed);
   if (!cS && cT)
-    return pickLine(["Die Lehrer zeigen, wo der Hammer hängt!", "Lehrer-Punkte! Die Klasse muss aufpassen."], seed);
+    return pickLine(["Die Lehrer punkten, die Schüler nicht.", "Punkte nur für die Lehrer."], seed);
   if (cS && !cT)
-    return pickLine(["Die Klasse räumt ab – die Lehrer schauen in die Röhre!", "Schüler-Punkte! Da wird der Lehrer blass."], seed);
+    return pickLine(["Die Schüler punkten, die Lehrer nicht.", "Punkte nur für die Schüler."], seed);
   if (students.length && teachers.length && cS === students.length && cT === teachers.length)
-    return pickLine(["Alle richtig! Die Frage war ein Volltreffer.", "Volle Punktzahl für alle – so mag man das."], seed);
-  return pickLine(["Beide Teams punkten – das Duell bleibt spannend.", "Die Klasse ist wach: richtige Antworten auf beiden Seiten."], seed);
+    return pickLine(["Alle richtig.", "Volle Punktzahl auf beiden Seiten."], seed);
+  return pickLine(["Beide Teams punkten.", "Richtige Antworten auf beiden Seiten."], seed);
 }
 function commentHtml(rv) {
   const t = commentFor(rv);
   return t
-    ? '<div class="show-comment" role="note"><span class="show-comment-mic" aria-hidden="true">🎤</span><div><span class="show-comment-label">Show-Leitung</span><p>' +
+    ? '<div class="show-comment" role="note"><div><span class="show-comment-label">Show-Leitung</span><p>' +
         r(t) +
         "</p></div></div>"
     : "";
@@ -519,7 +493,7 @@ function commentHtml(rv) {
 function duelShowHtml(d) {
   if (!d) return "";
   return (
-    '<div class="duel-banner show" role="note"><div class="duel-tag">⚡ Duell-Frage</div><div class="duel-row">' +
+    '<div class="duel-banner show" role="note"><div class="duel-tag">Duell-Frage</div><div class="duel-row">' +
     '<div class="duel-side student">' +
     y(d.student.avatar, "student", "sm") +
     '<div class="duel-side-info"><strong>' +
@@ -568,7 +542,7 @@ function duelRevealHtml(d) {
   return (
     '<div class="duel-banner reveal ' +
     d.winner +
-    '"><div class="duel-tag">⚡ Duell-Ergebnis</div><div class="duel-row">' +
+    '"><div class="duel-tag">Duell-Ergebnis</div><div class="duel-row">' +
     row(d.student, "student", "Schüler") +
     '<div class="duel-vs" aria-hidden="true">VS</div>' +
     row(d.teacher, "teacher", "Lehrer") +
@@ -601,7 +575,7 @@ function tafelDuelHtml(d, live) {
           ? "Team Lehrer holt das Duell!"
           : "Kein Team holt das Duell.";
   return (
-    '<div class="td-tag">⚡ ' +
+    '<div class="td-tag">' +
     (live ? "Duell-Frage" : "Duell-Ergebnis") +
     '</div><div class="td-row">' +
     side(d.student, "student", "Schüler") +
@@ -1322,7 +1296,7 @@ function He(e) {
     const t = e.show;
     return {
       seed: t.round * 5 + t.qindex,
-      kicker: "Runde " + t.roundNo + " von " + t.roundsTotal + " · " + t.titel + (t.duel ? " · ⚡ Duell-Frage" : ""),
+      kicker: "Runde " + t.roundNo + " von " + t.roundsTotal + " · " + t.titel + (t.duel ? " · Duell-Frage" : ""),
       title: t.duel ? "Duell!" : t.round === 0 ? "Die leichten Fünf" : t.titel,
       sub:
         "Frage " +
@@ -1750,7 +1724,7 @@ function ze(e, t) {
   return (
     asStudent && !isDuelist
       ? (u =
-          '<div class="show-duel-wait"><strong>⚡ Duell-Frage!</strong><p>' +
+          '<div class="show-duel-wait"><strong>Duell-Frage!</strong><p>' +
           r(duel.student.name) +
           " gegen " +
           r(duel.teacher.name) +
@@ -1814,7 +1788,7 @@ rage' +
         : "") +
       '<div class="show-timer"><div class="show-timer-fill" id="showTimerFill"></div><div class="show-timer-text" id="showTimerText">…</div></div><div class="show-count">' +
       (duel
-        ? '⚡ Duell-Frage: <strong id="answeredCount">' +
+        ? 'Duell-Frage: <strong id="answeredCount">' +
           ((duel.student.answered ? 1 : 0) + (duel.teacher.answered ? 1 : 0)) +
           '</strong> von <span id="playerCount">2</span> Duellisten haben geantwortet'
         : '<strong id="answeredCount">' +
@@ -2569,7 +2543,7 @@ function he(e) {
 function tafelHTML() {
   return (
     '<div class="tafel-slide tafel-spectator"><div class="tafel-spectator-show"><div class="tafel-spectator-head"><div class="tafel-head-row"><h2 id="tafelShowTitle" class="tafel-title" role="heading" aria-level="2">Auf der Bühne</h2><span class="tafel-tag">Live-Tafel</span></div><p id="tafelLiveStatus" class="tafel-live-status" aria-live="off"></p></div>' +
-    '<div class="tafel-show-stage"><canvas id="tafel3d" class="tafel-3d" role="img" aria-label="Pixel-Art-Show in 3D mit allen Figuren auf der Bühne"></canvas><span class="tafel-3d-badge">3D-Kamera · Live</span><div id="tafelEinlauf" class="tafel-einlauf hidden" aria-live="polite"></div><div id="tafelDuel" class="tafel-duel hidden" aria-live="off"></div><div id="tafelDuelRead" class="tafel-duel-read hidden"><span class="td-read-badge">⚡ LIVE-DUELL · NUR AUF DER TAFEL</span><h3 class="td-read-title">Duell: Wer weiß die Antwort?</h3><p class="td-read-sub"></p><p class="td-read-live"><span class="td-read-dot" aria-hidden="true"></span>Live auf der Tafel – du siehst die Frage exklusiv.</p></div><div id="tafelComment" class="tafel-comment hidden" aria-live="off"></div><div id="tafelReactions" class="tafel-reactions-layer" aria-hidden="true"></div>' +
+    '<div class="tafel-show-stage"><canvas id="tafel3d" class="tafel-3d" role="img" aria-label="Pixel-Art-Show in 3D mit allen Figuren auf der Bühne"></canvas><span class="tafel-3d-badge">3D-Kamera · Live</span><div id="tafelEinlauf" class="tafel-einlauf hidden" aria-live="polite"></div><div id="tafelDuel" class="tafel-duel hidden" aria-live="off"></div><div id="tafelDuelRead" class="tafel-duel-read hidden"><span class="td-read-badge">Duell · nur auf der Tafel</span><h3 class="td-read-title">Duell: Wer weiß die Antwort?</h3><p class="td-read-sub"></p><p class="td-read-live"><span class="td-read-dot" aria-hidden="true"></span>Live auf der Tafel – du siehst die Frage exklusiv.</p></div><div id="tafelComment" class="tafel-comment hidden" aria-live="off"></div><div id="tafelReactions" class="tafel-reactions-layer" aria-hidden="true"></div>' +
     '<div id="tafelHud" class="tafel-hud"><div class="tafel-hud-top"><span id="tafelHudRound" class="tafel-hud-pill tafel-hud-round"></span><span id="tafelHudCat" class="tafel-hud-pill tafel-hud-cat"></span><span id="tafelHudDots" class="tafel-hud-dots" aria-hidden="true"></span><span id="tafelHudQLabel" class="tafel-hud-pill tafel-hud-qlabel"></span></div><div id="tafelHudQ" class="tafel-hud-headline"></div><div class="tafel-hud-timer"><div class="tafel-timer-track"><div id="showTimerFill" class="show-timer-fill tafel-timer-fill"></div><span id="showTimerText" class="show-timer-text tafel-timer-text">…</span></div><div class="tafel-hud-count"><strong id="answeredCount">0</strong><span class="sep">/</span><span id="playerCount">0</span><span class="tafel-hud-count-label">haben geantwortet</span></div></div></div>' +
     '<div id="tafelChamp" class="tafel-champ hidden" aria-live="off"></div>' +
     '<div id="tafelQuestion" class="tafel-qcard hidden"><p id="tafelQKicker" class="tafel-q-kicker"></p><p id="tafelQText" class="tafel-q-text"></p><p id="tafelQSol" class="tafel-q-sol hidden"></p><div id="tafelReveal" class="tafel-reveal hidden"></div><p id="tafelQNote" class="tafel-q-note hidden"></p></div>' +
@@ -2849,7 +2823,7 @@ function updateTafel(e, force) {
       duelVisible = !0;
       duelHtml = tafelDuelHtml(a.duel, !0);
       duelReadSub = a.duel.student.name + " gegen " + a.duel.teacher.name + " – die Frage steht unten auf der Tafel. Alle anderen sehen nur ein Sperrbild.";
-      hudQ = "⚡ Duell-Frage · " + a.duel.student.name + " gegen " + a.duel.teacher.name;
+      hudQ = "Duell-Frage · " + a.duel.student.name + " gegen " + a.duel.teacher.name;
     }
   } else if (e.phase === "reveal" && e.reveal) {
     const a = e.reveal, q = a.question, pod = a.next && !a.next.hasMoreInRound;
@@ -3035,7 +3009,7 @@ function updateTafel(e, force) {
   const commentEl = document.getElementById("tafelComment");
   if (commentEl) {
     if (commentVisible && commentText) {
-      commentEl.textContent !== commentText && (commentEl.textContent = "🎤 " + commentText);
+      commentEl.textContent !== commentText && (commentEl.textContent = commentText);
       commentEl.classList.remove("hidden");
     } else {
       commentEl.textContent !== "" && (commentEl.textContent = "");
@@ -3367,8 +3341,8 @@ async function At() {
   if (!$) {
     ($ = !0),
       (I.disabled = !0),
-      (I.textContent = "Bühne wird aufgebaut …"),
-      O("Bühne wird vorbereitet …", "Dein Show-Raum entsteht.", { minMs: 900 });
+      (I.textContent = "Show wird erstellt …"),
+      O("Show wird vorbereitet …", "Einen Moment.", { minMs: 900 });
     try {
       const e = await x("/api/rooms", { method: "POST", body: {} });
       ye("host", e.code, e.hostToken), await Fe(e.code, e.hostToken);
@@ -3399,7 +3373,7 @@ Namen ein."),
   (X = !0),
     (Z.disabled = !0),
     (Z.textContent = "Trete bei …"),
-    O("Du betrittst das Studio …", "Dein Platz wird vorbereitet.", {
+    O("Beitritt läuft …", "Einen Moment.", {
       minMs: 800,
     });
   try {
@@ -3447,7 +3421,7 @@ async function zt() {
     if (((k.value = t), n)) {
       const a = oe("host", t);
       if (a) {
-        O("Zurück in der Show …", "Wir verbinden dich mit deinem Raum.", {
+        O("Zurück in der Show …", "Verbindung wird hergestellt.", {
           minMs: 400,
         }),
           await Fe(t, a);

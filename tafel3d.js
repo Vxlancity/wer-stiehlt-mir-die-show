@@ -13,7 +13,7 @@ const NEAR = 0.25;
 const STAGE_Y = 0.9;
 const FLY = 5.6;   // Sekunden Anflug
 const ORBIT = 14;  // Sekunden pro Schwenk hin und zurück
-const PALETTE = ["#ffd257", "#ff8a6b", "#7cc4ff", "#9be07a", "#f5a3d0"];
+const PALETTE = ["#ffd257", "#ff8a6b", "#ffb347", "#9be07a", "#ff8f6b"];
 const PALETTE_RGB = [[255, 210, 87], [255, 138, 107], [124, 196, 255], [155, 224, 122], [245, 163, 208]];
 const ROLE_RANK = { teacher: 0, student: 1, spectator: 2 };
 const PODIUM_SLOTS = [
@@ -127,10 +127,10 @@ function speakerSprite() {
       const d = Math.hypot(x - 7.5, y - 7.5);
       if (d > 7.3) continue;
       let col = "#f2b84b";
-      if (d <= 6.2) col = "#161029";
-      if (d <= 4.6) col = "#3a2b6e";
-      if (d <= 3.0) col = "#0e0a1c";
-      if (d <= 1.4) col = "#ff5f8f";
+      if (d <= 6.2) col = "#16100b";
+      if (d <= 4.6) col = "#3a2c1f";
+      if (d <= 3.0) col = "#0e0a07";
+      if (d <= 1.4) col = "#e8a23f";
       c.fillStyle = col;
       c.fillRect(x, y, 1, 1);
     }
@@ -151,12 +151,12 @@ function discoSprite() {
       const d = Math.hypot(x - 7.5, y - 7.5);
       if (d > 7.1) continue;
       const facet = (x + y * 3) % 5;
-      let col = "#9fb4d8";
-      if (d > 6.2) col = "#5f6f96";
+      let col = "#c9bfae";
+      if (d > 6.2) col = "#6a6156";
       else if (facet === 0) col = "#ffffff";
-      else if (facet === 1) col = "#cfe4ff";
+      else if (facet === 1) col = "#e9e0cf";
       else if (facet === 2) col = "#ffd257";
-      else if (facet === 3) col = "#f5a3d0";
+      else if (facet === 3) col = "#ff8f6b";
       c.fillStyle = col;
       c.fillRect(x, y, 1, 1);
     }
@@ -190,7 +190,7 @@ function crownSprite() {
       c.fillRect(x, y, 1, 1);
     }
   }
-  c.fillStyle = "#ff5f8f";
+  c.fillStyle = "#e8a23f";
   c.fillRect(1, 4, 2, 2); c.fillRect(13, 4, 2, 2); c.fillRect(7, 5, 2, 2);
   crownImg = cv;
   return cv;
@@ -340,16 +340,16 @@ export function startTafelShow(canvas, players, mood) {
   function drawLedText(headline, subline, nowName) {
     const c = ledCtx;
     c.imageSmoothingEnabled = false;
-    c.fillStyle = "#0b0820";
+    c.fillStyle = "#0c0906";
     c.fillRect(0, 0, LED_W, LED_H);
     // Goldrahmen
     c.fillStyle = "#f2b84b";
     c.fillRect(0, 0, LED_W, 3); c.fillRect(0, LED_H - 3, LED_W, 3);
     c.fillRect(0, 0, 3, LED_H); c.fillRect(LED_W - 3, 0, 3, LED_H);
-    c.fillStyle = "#3a2b6e";
+    c.fillStyle = "#3a2c1f";
     c.fillRect(3, 3, LED_W - 6, 2); c.fillRect(3, LED_H - 5, LED_W - 6, 2);
     c.fillRect(3, 3, 2, LED_H - 6); c.fillRect(LED_W - 5, 3, 2, LED_H - 6);
-    c.fillStyle = "#0d0a20";
+    c.fillStyle = "#0d0a07";
     c.fillRect(5, 5, LED_W - 10, LED_H - 10);
 
     const head = String(headline || "Wer stiehlt mir die Show?").trim() || "Wer stiehlt mir die Show?";
@@ -414,7 +414,7 @@ export function startTafelShow(canvas, players, mood) {
   ];
   const SPARKS = [[4, 3], [19, 4], [5, 11], [18, 11]];
   function drawStars(time) {
-    starCtx.fillStyle = "#0d0a20";
+    starCtx.fillStyle = "#0d0a07";
     starCtx.fillRect(0, 0, 24, 16);
     starCtx.fillStyle = "#f2b84b";
     starCtx.fillRect(0, 0, 24, 1); starCtx.fillRect(0, 15, 24, 1);
@@ -442,7 +442,7 @@ export function startTafelShow(canvas, players, mood) {
     c.imageSmoothingEnabled = false;
     c.clearRect(0, 0, W, H);
     roundedRect(c, 3, 3, W - 6, H - 6, 12);
-    c.fillStyle = kind === "names" ? "#241743" : "#1b1238";
+    c.fillStyle = kind === "names" ? "#241a12" : "#1b130d";
     c.fill();
     c.lineWidth = 4;
     c.strokeStyle = "#f2b84b";
@@ -724,30 +724,30 @@ export function startTafelShow(canvas, players, mood) {
     ctx.imageSmoothingEnabled = false;
     ctx.globalAlpha = 1;
     const bg = ctx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, "#1c1446");
-    bg.addColorStop(0.5, "#120e2c");
-    bg.addColorStop(1, "#0a0817");
+    bg.addColorStop(0, "#211a12");
+    bg.addColorStop(0.5, "#15100b");
+    bg.addColorStop(1, "#0b0805");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
     // --- Rückwand mit Lichtkette und LED-Anzeigen ---
-    addPoly(rectXY(-9, 0, 9, 7.3, -6.4), "#191235", -1, true);
-    addPoly(rectXY(-9, 0, 9, 1.15, -6.39), "#150f2e", -1, false);
+    addPoly(rectXY(-9, 0, 9, 7.3, -6.4), "#1c1610", -1, true);
+    addPoly(rectXY(-9, 0, 9, 1.15, -6.39), "#17120c", -1, false);
     for (let b = 0; b < 13; b++) {
       const bx = -7.8 + b * 1.3;
       const on = (b + Math.floor(anim * 6)) % 4 !== 0;
-      addPoly(rectXY(bx - 0.16, 6.09, bx + 0.16, 6.41, -6.37), on ? (b % 2 === 0 ? "#ffd257" : "#fff3c4") : "#4a3a78", 0, false);
+      addPoly(rectXY(bx - 0.16, 6.09, bx + 0.16, 6.41, -6.37), on ? (b % 2 === 0 ? "#ffd257" : "#fff3c4") : "#4a3b2a", 0, false);
     }
     addBillboard(ledMain, 0, 4.25, -6.28, 2.45, 0, 0.35);
     addBillboard(ledStar, -5.6, 4.1, -6.28, 1.65, 0, 0.35);
     addBillboard(ledStar, 5.6, 4.1, -6.28, 1.65, 0, 0.35);
     // Laufkette unter der LED-Wand
-    addPoly(rectXY(-6.7, 2.5, 6.7, 2.88, -6.36), "#120d28", 0, true);
+    addPoly(rectXY(-6.7, 2.5, 6.7, 2.88, -6.36), "#15100b", 0, true);
     const chaseStep = Math.floor(anim * 10);
     for (let i = 0; i < 26; i++) {
       const cx = -6.5 + i * 0.52;
       const lit = (i + chaseStep) % 4 === 0 || (i + chaseStep + 1) % 8 === 0;
-      const col = !lit ? "#4a3a78" : i % 3 === 0 ? "#ff8f6b" : i % 3 === 1 ? "#ffd257" : "#fff3c4";
+      const col = !lit ? "#4a3b2a" : i % 3 === 0 ? "#ff8f6b" : i % 3 === 1 ? "#ffd257" : "#fff3c4";
       addPoly(rectXY(cx - 0.11, 2.61, cx + 0.11, 2.79, -6.35), col, 0, false);
     }
     // Spiegelkugel mit Funkeln über der Bühne
@@ -793,28 +793,28 @@ export function startTafelShow(canvas, players, mood) {
         if (Math.abs(cxTile) < 2) {
           col = iz % 2 === 0
             ? tint(0, 0.5 + 0.22 * Math.sin(anim * 2.4 - iz * 0.55))
-            : "#2c2166";
+            : "#2c2118";
         } else if ((Math.abs(cxTile) === 6.5 || Math.abs(cxTile) === 5.5) && (iz === 0 || iz === 1)) {
           col = tint(Math.abs(cxTile) === 5.5 ? 2 : 4, 0.5 + 0.22 * Math.sin(anim * 2.2 + (cxTile > 0 ? 0 : 1.5)));
         } else if ((Math.abs(cxTile) === 9.5 || Math.abs(cxTile) === 8.5) && (iz === 2 || iz === 3)) {
           col = tint(Math.abs(cxTile) === 8.5 ? 3 : 1, 0.5 + 0.22 * Math.sin(anim * 2.0 + (cxTile > 0 ? 0.7 : 2.2)));
         } else {
-          col = Math.abs(ix + iz) % 2 === 0 ? "#201741" : "#251b4b";
+          col = Math.abs(ix + iz) % 2 === 0 ? "#1e1710" : "#241b12";
         }
         addPoly([[ix, 0, iz], [ix + 1, 0, iz], [ix + 1, 0, iz + 1], [ix, 0, iz + 1]], col, 1, true);
       }
     }
 
     // --- Bühne ---
-    addPoly([[-7.5, STAGE_Y, -6.4], [7.5, STAGE_Y, -6.4], [7.5, STAGE_Y, -2.3], [-7.5, STAGE_Y, -2.3]], "#3b2a6e", 2, true);
-    addPoly([[-7.5, 0, -2.3], [7.5, 0, -2.3], [7.5, STAGE_Y, -2.3], [-7.5, STAGE_Y, -2.3]], "#241a48", 2, true);
+    addPoly([[-7.5, STAGE_Y, -6.4], [7.5, STAGE_Y, -6.4], [7.5, STAGE_Y, -2.3], [-7.5, STAGE_Y, -2.3]], "#3b2c1f", 2, true);
+    addPoly([[-7.5, 0, -2.3], [7.5, 0, -2.3], [7.5, STAGE_Y, -2.3], [-7.5, STAGE_Y, -2.3]], "#241a12", 2, true);
     addPoly([[-7.5, 0.8, -2.29], [7.5, 0.8, -2.29], [7.5, STAGE_Y, -2.29], [-7.5, STAGE_Y, -2.29]], "#f2b84b", 2, true);
-    addPoly([[-7.5, 0, -6.4], [-7.5, 0, -2.3], [-7.5, STAGE_Y, -2.3], [-7.5, STAGE_Y, -6.4]], "#1b1437", 2, true);
-    addPoly([[7.5, 0, -6.4], [7.5, 0, -2.3], [7.5, STAGE_Y, -2.3], [7.5, STAGE_Y, -6.4]], "#1b1437", 2, true);
+    addPoly([[-7.5, 0, -6.4], [-7.5, 0, -2.3], [-7.5, STAGE_Y, -2.3], [-7.5, STAGE_Y, -6.4]], "#1b140d", 2, true);
+    addPoly([[7.5, 0, -6.4], [7.5, 0, -2.3], [7.5, STAGE_Y, -2.3], [7.5, STAGE_Y, -6.4]], "#1b140d", 2, true);
     for (let b = 0; b < 12; b++) {
       const bx = -6.6 + b * 1.2;
       const on = (b + Math.floor(anim * 5)) % 4 !== 0;
-      addPoly(rectXY(bx - 0.2, 0.34, bx + 0.2, 0.6, -2.28), on ? "#ffd257" : "#4a3a78", 2, false);
+      addPoly(rectXY(bx - 0.2, 0.34, bx + 0.2, 0.6, -2.28), on ? "#ffd257" : "#4a3b2a", 2, false);
     }
 
     // --- Stufen links und rechts vor der Bühne ---
@@ -822,11 +822,11 @@ export function startTafelShow(canvas, players, mood) {
     for (const s of [-1, 1]) {
       const x0 = s * 5.2 - 0.95, x1 = s * 5.2 + 0.95;
       for (const [y0, y1, z1] of stairs) {
-        addPoly([[x0, y1, -2.3], [x1, y1, -2.3], [x1, y1, z1], [x0, y1, z1]], "#4a3585", 2, true);
-        addPoly([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], "#2c2060", 2, true);
+        addPoly([[x0, y1, -2.3], [x1, y1, -2.3], [x1, y1, z1], [x0, y1, z1]], "#4a3a28", 2, true);
+        addPoly([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], "#2c2118", 2, true);
         addPoly([[x0, y1 - 0.05, z1 + 0.006], [x1, y1 - 0.05, z1 + 0.006], [x1, y1, z1 + 0.006], [x0, y1, z1 + 0.006]], "#f2b84b", 2, false);
         const sx0 = s < 0 ? x0 : x1;
-        addPoly([[sx0, y0, -2.3], [sx0, y0, z1], [sx0, y1, z1], [sx0, y1, -2.3]], "#1b1437", 2, true);
+        addPoly([[sx0, y0, -2.3], [sx0, y0, z1], [sx0, y1, z1], [sx0, y1, -2.3]], "#1b140d", 2, true);
       }
     }
 
@@ -835,12 +835,12 @@ export function startTafelShow(canvas, players, mood) {
       const xa = s > 0 ? 7.7 : -8.6, xb = s > 0 ? 8.6 : -7.7;
       const xi = s > 0 ? 7.7 : -7.7;
       const cx = s * 8.15;
-      addPoly([[xa, 0, -5.5], [xb, 0, -5.5], [xb, 6.4, -5.5], [xa, 6.4, -5.5]], "#2a1f57", 2, true);
-      addPoly([[xi, 0, -6.4], [xi, 0, -5.5], [xi, 6.4, -5.5], [xi, 6.4, -6.4]], "#1d1640", 2, true);
-      addPoly([[xa, 6.4, -6.4], [xb, 6.4, -6.4], [xb, 6.4, -5.5], [xa, 6.4, -5.5]], "#3a2c78", 2, true);
+      addPoly([[xa, 0, -5.5], [xb, 0, -5.5], [xb, 6.4, -5.5], [xa, 6.4, -5.5]], "#2a2017", 2, true);
+      addPoly([[xi, 0, -6.4], [xi, 0, -5.5], [xi, 6.4, -5.5], [xi, 6.4, -6.4]], "#1d1610", 2, true);
+      addPoly([[xa, 6.4, -6.4], [xb, 6.4, -6.4], [xb, 6.4, -5.5], [xa, 6.4, -5.5]], "#3a2d20", 2, true);
       addBillboard(speakerSprite(), cx, 4.65, -5.44, 0.82, 2, 0.2);
       addBillboard(speakerSprite(), cx, 3.2, -5.44, 1.1, 2, 0.2);
-      const beacon = Math.sin(anim * 6 + s * 1.5) > 0 ? "#ff5f8f" : "#5a2e50";
+      const beacon = Math.sin(anim * 6 + s * 1.5) > 0 ? "#e8a23f" : "#5a3c28";
       addPoly(rectXY(cx - 0.16, 6.45, cx + 0.16, 6.77, -5.45), beacon, 2, false);
     }
 
@@ -859,9 +859,9 @@ export function startTafelShow(canvas, players, mood) {
       for (let k = 0; k < 3; k++) {
         const lx = s * (4.6 + k * 1.35);
         const pulse = 0.55 + 0.45 * Math.sin(anim * 3.2 + k * 1.7 + (s > 0 ? 0.8 : 0));
-        const lampCol = ["#ffd257", "#7cc4ff", "#f5a3d0"][k];
-        addPoly(rectXY(lx - 0.16, trussY0 - 0.16, lx + 0.16, trussY0, trussZ + 0.02), "#241a48", 2, true);
-        addPoly(rectXY(lx - 0.11, trussY0 - 0.26, lx + 0.11, trussY0 - 0.17, trussZ + 0.03), pulse > 0.45 ? lampCol : "#3a2b6e", 2, false);
+        const lampCol = ["#ffd257", "#ffb347", "#ff8f6b"][k];
+        addPoly(rectXY(lx - 0.16, trussY0 - 0.16, lx + 0.16, trussY0, trussZ + 0.02), "#241a12", 2, true);
+        addPoly(rectXY(lx - 0.11, trussY0 - 0.26, lx + 0.11, trussY0 - 0.17, trussZ + 0.03), pulse > 0.45 ? lampCol : "#3a2c1f", 2, false);
       }
     }
 
@@ -881,9 +881,9 @@ export function startTafelShow(canvas, players, mood) {
         const x0 = row.x - row.w / 2, x1 = row.x + row.w / 2;
         const z0 = row.z - 0.55, z1 = row.z + 0.55;
         const y0 = STAGE_Y, y1 = STAGE_Y + row.h;
-        const front = i === 0 ? "#5a3b7a" : "#40306e";
-        const topCol = i === 0 ? "#7d57a3" : "#5a468f";
-        const side = "#2a1f57";
+        const front = i === 0 ? "#5a3d29" : "#40311f";
+        const topCol = i === 0 ? "#7d5c38" : "#5a452e";
+        const side = "#2a2017";
         addPoly([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], topCol, 2, true);
         addPoly([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], front, 2, true);
         addPoly([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], side, 2, true);
@@ -950,7 +950,7 @@ export function startTafelShow(canvas, players, mood) {
       const lift = jump * pxUnit;
       const spark = cheerSide && tau < 0.6 && motion ? tau / 0.6 : -1;
       const sx = fp.x, sy = fp.y;
-      const glowCol = F.p.role === "teacher" ? "#ffb347" : "#6fd0ff";
+      const glowCol = F.p.role === "teacher" ? "#ffb347" : "#f4c95d";
       objs.push({
         layer: 3,
         d: foot.z,
