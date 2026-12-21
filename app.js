@@ -100,6 +100,8 @@ ritt mit der Klasse.",
     tafelDotsHtml: "",
     tafelSeen: null,
     einlaufTimer: 0,
+    duelLockKey: "",
+    duelModeKey: "",
     introSeed: Math.floor(Math.random() * 97),
     finFallbackAt: 0,
   };
@@ -116,7 +118,8 @@ let landingDemo = null,
   landingQuipIdx = 0,
   lastTickSec = -1,
   seenReactions = new Set(),
-  lastReactionSfx = 0;
+  lastReactionSfx = 0,
+  seenDuels = new Set();
 let ne = !1,
   ae = 0,
   se = 0,
@@ -253,6 +256,8 @@ function reactionBarVisible(e) {
 function syncReactionBar() {
   const bar = m("#reactionBar");
   bar && bar.classList.toggle("hidden", !reactionBarVisible(s.state));
+  const trb = m(".tafel-reaction-bar");
+  if (trb) trb.classList.toggle("hidden", s.tafelMode === "spectator" && duelTafelActive(s.state));
 }
 function spawnReactionBubble(layer, rx, big) {
   if (!layer || !rx) return;
@@ -289,18 +294,145 @@ function handleReactions(e) {
     lastReactionSfx = now;
     sfx("react");
   }
+  const rd = document.getElementById("tafelDuelRead");
+  if (rd && fresh && s.tafelMode === "spectator" && duelTafelActive(e)) {
+    rd.classList.remove("read-new");
+    void rd.offsetWidth;
+    rd.classList.add("read-new");
+  }
 }
 function resetShowCues() {
   seenReactions = new Set();
+  seenDuels = new Set();
   lastTickSec = -1;
   lastReactionSfx = 0;
+}
+// ---------- Duell-Tafel: Zuschauer lesen mit, alle anderen bekommen ein Sperrbild ----------
+function duelLockOverlayHtml(d) {
+  return (
+    '<div class="tafel-sperre"><div class="ts-label">⚡ DUELL-FRAGE</div><div class="ts-title">Schau an die Tafel!</div><div class="ts-vs">' +
+    '<span class="ts-side student">' + r(d.student.name) + '</span><span class="ts-mid">VS</span><span class="ts-side teacher">' + r(d.teacher.name) + "</span></div>" +
+    '<div class="ts-hint">Die Frage und die Antwort stehen nur auf der Live-Tafel in der Mitte des Raums. Dieser Bildschirm ist gesperrt, damit niemand sie hier liest.</div></div>'
+  );
+}
+function duelTafelActive(e) {
+  return !!(e && e.phase === "show" && e.show && e.show.duel && e.show.duel.student && e.show.duel.teacher && !namesScreenOn(e) && !(showStartsIn(e) > 0));
+}
+function lockedDuel(e) {
+  return e && e.phase === "show" && e.show && e.show.duel && e.show.duel.student ? e.show.duel : null;
+}
+function isDuelistId(e, d) {
+  const id = e && e.you ? e.you.id : null;
+  return !!id && !!d && (d.student.id === id || d.teacher.id === id);
+}
+function makeTafelStageSpark() {
+  const st = document.querySelector(".tafel-show-stage");
+  if (!st || st.classList.contains("duel-mode")) return;
+  const s1 = document.createElement("span");
+  s1.className = "td-spark";
+  const s2 = document.createElement("span");
+  s2.className = "td-spark td-spark-b";
+  st.appendChild(s1);
+  st.appendChild(s2);
+}
+function syncDuelMode(e) {
+  const on = duelTafelActive(e);
+  const d = lockedDuel(e);
+  const key = d ? [e.show.round, e.show.qindex, e.show.roundStartedAt, d.student.id, d.teacher.id].join("|") : "";
+  if (key && d && !seenDuels.has(key)) {
+    seenDuels.add(key);
+    sfx("duel");
+    if (s.role === "player" && !isDuelistId(e, d)) v("⚡ Duell-Frage: " + d.student.name + " gegen " + d.teacher.name + " – schau an die Tafel!", "info");
+  }
+  const st = document.querySelector(".tafel-show-stage");
+  if (st) {
+    st.classList.toggle("duel-mode", on);
+    if (on) makeTafelStageSpark();
+    else st.querySelectorAll(".td-spark").forEach((sp) => sp.remove());
+  }
+  const rd = document.getElementById("tafelDuelRead");
+  if (rd) {
+    rd.classList.toggle("read-new", on);
+    if (on && key !== s.duelModeKey) {
+      rd.classList.remove("read-new");
+      void rd.offsetWidth;
+      rd.classList.add("read-new");
+    }
+  }
+  if (key !== s.duelModeKey) {
+    s.duelModeKey = key;
+    syncDuelLock(e);
+    syncReactionBar();
+  }
+}
+function duelLockHtml(e, mode) {
+  const d = lockedDuel(e);
+  if (!d) return "";
+  const youDuel = isDuelistId(e, d);
+  return (
+    '<div class="duel-lock" role="dialog" aria-modal="true" aria-label="Duell-Frage – schau an die Tafel"><div class="duel-lock-box">' +
+    '<div class="duel-lock-lights" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>' +
+    '<p class="duel-lock-kicker">⚡ Duell-Frage</p>' +
+    '<h2 class="duel-lock-title">Schau an die Tafel!</h2>' +
+    '<p class="duel-lock-sub">' +
+    r(d.student.name) +
+    " gegen " +
+    r(d.teacher.name) +
+    " – die Frage steht nur auf der Live-Tafel." +
+    (youDuel && mode === "player" ? " Du bist im Duell! Lies sie auf der Tafel." : "") +
+    "</p>" +
+    '<div class="duel-lock-vs">' +
+    '<div class="duel-lock-side student">' +
+    y(d.student.avatar, "student", "md") +
+    "<strong>" +
+    r(d.student.name) +
+    "</strong><small>Team Schüler</small>" +
+    '<em data-role="duel-student">' +
+    (d.student.answered ? "✓ hat geantwortet" : "tippt noch …") +
+    '</em></div><span class="duel-lock-vsmark" aria-hidden="true">VS</span><div class="duel-lock-side teacher">' +
+    y(d.teacher.avatar, "teacher", "md") +
+    "<strong>" +
+    r(d.teacher.name) +
+    "</strong><small>Team Lehrer</small>" +
+    '<em data-role="duel-teacher">' +
+    (d.teacher.answered ? "✓ hat geantwortet" : "tippt noch …") +
+    "</em></div></div>" +
+    (youDuel
+      ? '<p class="duel-lock-note">Du bist im Duell! Lies die Frage auf der Tafel in der Mitte des Raums. Die Antwort steht dort, sobald das Duell aufgelöst ist.</p>'
+      : '<p class="duel-lock-note">Lies die Frage auf der Tafel in der Mitte des Raums. Die Antwort steht dort, sobald das Duell aufgelöst ist.</p>') +
+    (mode === "host" && youDuel
+      ? '<button type="button" class="btn primary big" data-action="reveal" id="btnReveal" disabled>Jetzt auflösen</button><p class="hint center">Als Duellist siehst du die Frage nur auf der Tafel. Auflösen geht, sobald die Zeit um ist – es geht auch automatisch.</p>'
+      : '<div class="waiting small">Warte auf das Duell …</div>') +
+    "</div></div>"
+  );
+}
+function duelLockEnter(e, mode) {
+  const el = mode === "host" ? A : H;
+  const box = el && el.querySelector(".duel-lock-box");
+  if (!box) return;
+  if (el.dataset.lock !== "on") {
+    el.dataset.lock = "on";
+    if (s.role === mode && !N.contains(document.activeElement)) {
+      try {
+        if (document.querySelector(".duel-lock #btnReveal")) N.focus({ preventScroll: !0 });
+      } catch {}
+    }
+  }
+  const now = document.querySelector(".duel-lock #btnReveal");
+  if (now && o.expired) now.disabled = false;
+}
+function duelLockLeave(mode) {
+  const el = mode === "host" ? A : H;
+  if (el) {
+    delete el.dataset.lock;
+    el.removeAttribute("inert");
+    el.removeAttribute("aria-hidden");
+  }
 }
 function handleSoundCues(prev, e) {
   if (!e || s.view === "landing") return;
   const pPh = prev ? prev.phase : "";
-  if (!prev) {
-    e.phase === "show" && e.show && e.show.duel && sfx("duel");
-  } else if (pPh !== e.phase) {
+  if (prev && pPh !== e.phase) {
     if (e.phase === "show") {
       sfx("whoosh");
       lastTickSec = -1;
@@ -312,7 +444,7 @@ function handleSoundCues(prev, e) {
     e.show &&
     (prev.show.qindex !== e.show.qindex || prev.round !== e.round)
   ) {
-    sfx(e.show.duel ? "duel" : "whoosh");
+    sfx("whoosh");
     lastTickSec = -1;
   } else if (
     e.phase === "finale" &&
@@ -657,6 +789,8 @@ async function Fe(e, t) {
     (s.submitting = !1),
     (s.tafelMode = ""),
     (s.tafelRankSig = ""),
+    (s.duelLockKey = ""),
+    (s.duelModeKey = ""),
     resetShowCues(),
     ke(e, !0),
     xe("host"),
@@ -679,6 +813,8 @@ async function Ce(e, t) {
     (s.submitting = !1),
     (s.tafelMode = ""),
     (s.tafelRankSig = ""),
+    (s.duelLockKey = ""),
+    (s.duelModeKey = ""),
     resetShowCues(),
     ke(e, !1),
     xe("player"),
@@ -706,6 +842,8 @@ function z(e, t = "info") {
     (s.submitting = !1),
     (s.tafelMode = ""),
     (s.tafelRankSig = ""),
+    (s.duelLockKey = ""),
+    (s.duelModeKey = ""),
     T.classList.add("hidden"),
     document.body.classList.remove("in-room"),
     closeTafel(),
@@ -797,11 +935,13 @@ function ot(e) {
         Math.max(0, e.fin.decisionAt + (e.fin.decisionMs || 0) - e.serverNow)),
     lt(e),
     F(!1),
+    syncDuelLock(e),
     Q(),
     syncTafel(),
     handleReactions(e),
     syncMusic(e),
     syncReactionBar(),
+    syncDuelMode(e),
     E(e),
     B();
 }
@@ -881,11 +1021,51 @@ function ce() {
     o.expired ||
     (B(), !(o.expired || !o.key) && (o.raf = requestAnimationFrame(ce)));
 }
+function syncDuelLock(e) {
+  const d = lockedDuel(e);
+  const key = d ? [s.role, d.student.id, d.teacher.id, d.student.answered ? 1 : 0, d.teacher.answered ? 1 : 0, e.show.round, e.show.qindex, e.show.roundStartedAt].join("|") : "";
+  if (key === s.duelLockKey) return;
+  const prev = s.duelLockKey;
+  s.duelLockKey = key;
+  if (!d) {
+    if (prev) {
+      duelLockLeave(s.role === "host" ? "host" : "player");
+      if (s.state) {
+        s.lastKey = "";
+        Q();
+      }
+    }
+    return;
+  }
+  if (s.role === "host") {
+    if (!isDuelistId(e, d)) {
+      A.innerHTML = duelLockHtml(e, "host");
+      duelLockEnter(e, "host");
+      E(e);
+      return;
+    }
+    duelLockLeave("host");
+    s.lastKey = "";
+    Q();
+    return;
+  }
+  if (s.role === "player") {
+    if (!isDuelistId(e, d)) {
+      H.innerHTML = duelLockHtml(e, "player");
+      duelLockEnter(e, "player");
+      E(e);
+    } else {
+      duelLockLeave("player");
+      s.lastKey = "";
+      Q();
+    }
+  }
+}
 function B() {
   const e = s.state;
   if (!e || !o.key) return;
   const { startsIn: t, remaining: n } = de();
-  if (t > 0) {
+      if (t > 0) {
     ltIntroDom(e, t);
     !s.lastIntro && o.startsInBase > 0 && ((s.lastKey = ""), Q());
     dt(t, n, o.limitMs, e);
@@ -961,16 +1141,14 @@ function ct(e, t, n) {
 }
 function E(e) {
   if (e && e.phase === "show" && e.show) {
-    const duel = e.show.duel;
+    const duel = e.show.duel || null;
     const t = document.getElementById("answeredCount");
     t && (t.textContent = duel ? (duel.student.answered ? 1 : 0) + (duel.teacher.answered ? 1 : 0) : e.show.answeredCount);
     const n = document.getElementById("playerCount");
     n && (n.textContent = duel ? 2 : e.show.playerCount);
     if (duel) {
-      const ds = document.getElementById("duelStatusStudent");
-      ds && (ds.textContent = duel.student.answered ? "hat geantwortet ✓" : "tippt noch …");
-      const dte = document.getElementById("duelStatusTeacher");
-      dte && (dte.textContent = duel.teacher.answered ? "hat geantwortet ✓" : "tippt noch …");
+      document.querySelectorAll("[data-role=\"duel-student\"]").forEach((x) => (x.textContent = duel.student.answered ? "✓ hat geantwortet" : "tippt noch …"));
+      document.querySelectorAll("[data-role=\"duel-teacher\"]").forEach((x) => (x.textContent = duel.teacher.answered ? "✓ hat geantwortet" : "tippt noch …"));
     }
     const a = document.getElementById("submittedCount");
     a && (a.textContent = duel ? (duel.student.answered ? 1 : 0) + (duel.teacher.answered ? 1 : 0) : e.show.answeredCount);
@@ -1005,7 +1183,7 @@ function ht() {
     ))
   )
     return;
-  const n = document.getElementById("btnReveal");
+  const n = document.querySelector(".duel-lock #btnReveal") || document.getElementById("btnReveal");
   n && (n.disabled = !1),
     s.role === "host"
       ? ue(!0)
@@ -1651,9 +1829,12 @@ rage' +
 function Be(e, t) {
   const n = e.reveal,
     a = n.question,
-    c = a && a.typ === "estimate";
+    c = a && a.typ === "estimate",
+    duel = n.duel || null,
+    myResult = n.myResult,
+    myInDuel = !duel || (!!myResult && (myResult.id === duel.student.id || myResult.id === duel.teacher.id));
   let l = "";
-  if (t === "student" || (t === "host" && hostIsPlayer(e))) {
+  if ((t === "student" || (t === "host" && hostIsPlayer(e))) && myInDuel) {
     const i = n.myResult;
     !i || i.answer == null
       ? (l =
@@ -1683,7 +1864,6 @@ function Be(e, t) {
         n.maxPoints +
         " Punkte)"
       : "Niemand hatte die richtige Antwort.",
-    duel = n.duel || null,
     h = n.results
       .map((i) => {
         const inDuel = !duel || i.id === duel.student.id || i.id === duel.teacher.id,
@@ -2383,13 +2563,13 @@ function he(e) {
 function tafelHTML() {
   return (
     '<div class="tafel-slide tafel-spectator"><div class="tafel-spectator-show"><div class="tafel-spectator-head"><div class="tafel-head-row"><h2 id="tafelShowTitle" class="tafel-title" role="heading" aria-level="2">Auf der Bühne</h2><span class="tafel-tag">Live-Tafel</span></div><p id="tafelLiveStatus" class="tafel-live-status" aria-live="off"></p></div>' +
-    '<div class="tafel-show-stage"><canvas id="tafel3d" class="tafel-3d" role="img" aria-label="Pixel-Art-Show in 3D mit allen Figuren auf der Bühne"></canvas><span class="tafel-3d-badge">3D-Kamera · Live</span><div id="tafelEinlauf" class="tafel-einlauf hidden" aria-live="polite"></div><div id="tafelDuel" class="tafel-duel hidden" aria-live="off"></div><div id="tafelComment" class="tafel-comment hidden" aria-live="off"></div><div id="tafelReactions" class="tafel-reactions-layer" aria-hidden="true"></div>' +
+    '<div class="tafel-show-stage"><canvas id="tafel3d" class="tafel-3d" role="img" aria-label="Pixel-Art-Show in 3D mit allen Figuren auf der Bühne"></canvas><span class="tafel-3d-badge">3D-Kamera · Live</span><div id="tafelEinlauf" class="tafel-einlauf hidden" aria-live="polite"></div><div id="tafelDuel" class="tafel-duel hidden" aria-live="off"></div><div id="tafelDuelRead" class="tafel-duel-read hidden"><span class="td-read-badge">⚡ LIVE-DUELL · NUR AUF DER TAFEL</span><h3 class="td-read-title">Duell: Wer weiß die Antwort?</h3><p class="td-read-sub"></p><p class="td-read-live"><span class="td-read-dot" aria-hidden="true"></span>Live auf der Tafel – du siehst die Frage exklusiv.</p></div><div id="tafelComment" class="tafel-comment hidden" aria-live="off"></div><div id="tafelReactions" class="tafel-reactions-layer" aria-hidden="true"></div>' +
     '<div id="tafelHud" class="tafel-hud"><div class="tafel-hud-top"><span id="tafelHudRound" class="tafel-hud-pill tafel-hud-round"></span><span id="tafelHudCat" class="tafel-hud-pill tafel-hud-cat"></span><span id="tafelHudDots" class="tafel-hud-dots" aria-hidden="true"></span><span id="tafelHudQLabel" class="tafel-hud-pill tafel-hud-qlabel"></span></div><div id="tafelHudQ" class="tafel-hud-headline"></div><div class="tafel-hud-timer"><div class="tafel-timer-track"><div id="showTimerFill" class="show-timer-fill tafel-timer-fill"></div><span id="showTimerText" class="show-timer-text tafel-timer-text">…</span></div><div class="tafel-hud-count"><strong id="answeredCount">0</strong><span class="sep">/</span><span id="playerCount">0</span><span class="tafel-hud-count-label">haben geantwortet</span></div></div></div>' +
     '<div id="tafelChamp" class="tafel-champ hidden" aria-live="off"></div>' +
     '<div id="tafelQuestion" class="tafel-qcard hidden"><p id="tafelQKicker" class="tafel-q-kicker"></p><p id="tafelQText" class="tafel-q-text"></p><p id="tafelQSol" class="tafel-q-sol hidden"></p><div id="tafelReveal" class="tafel-reveal hidden"></div><p id="tafelQNote" class="tafel-q-note hidden"></p></div>' +
     '<div id="tafelFinale" class="tafel-finale hidden"><div class="tafel-finale-side"><span class="tafel-finale-role">Herausforderer</span><strong id="tafelFinChrName" class="tafel-finale-name"></strong><span id="tafelFinChrPts" class="tafel-finale-pts">0</span></div><div class="tafel-finale-mid">:</div><div class="tafel-finale-side teacher"><span class="tafel-finale-role">Lehrer</span><strong id="tafelFinModName" class="tafel-finale-name"></strong><span id="tafelFinModPts" class="tafel-finale-pts">0</span></div><p id="tafelFinMeta" class="tafel-fin-meta"></p></div>' +
     '<p class="tafel-empty-p tafel-empty-overlay hidden">Noch keine Charaktere im Studio. Sobald jemand beitritt, treten hier alle auf.</p><div class="tafel-shade" aria-hidden="true"></div></div>' +
-    '<p id="tafelAnnounce" class="sr-only" aria-live="polite" aria-atomic="true"></p></div>' +
+    '<p id="tafelAnnounce" class="sr-only" aria-live="polite" aria-atomic="true"></p><div id="tafelLock" class="tafel-lock hidden" aria-hidden="true"></div></div>' +
     '<aside class="tafel-spectator-side" aria-label="Spielstand und Rangliste"><div class="tafel-spectator-side-head"><div id="tafelTeamBoard" class="tafel-team-board"><div class="tafel-team-side students"><span class="tafel-team-label">Schüler</span><strong id="tafelTeamStudents">0</strong></div><span class="tafel-team-vs" aria-hidden="true">:</span><div class="tafel-team-side teachers"><span class="tafel-team-label">Lehrer</span><strong id="tafelTeamTeachers">0</strong></div></div><h3>Rangliste <small>Schüler &amp; Lehrer</small></h3><p id="tafelModLine" class="tafel-mod-line"></p></div><div id="tafelRankLive" class="tafel-rank-live" role="region" aria-label="Live-Rangliste von Schülern und Lehrern" tabindex="0"></div><div class="tafel-reaction-bar" role="group" aria-label="Reaktion senden"><span class="trb-label">Reaktion</span><button type="button" class="trb-btn" data-action="reaction" data-emoji="🔥" aria-label="Feuer">🔥</button><button type="button" class="trb-btn" data-action="reaction" data-emoji="😂" aria-label="Lachen">😂</button><button type="button" class="trb-btn" data-action="reaction" data-emoji="👏" aria-label="Applaus">👏</button><button type="button" class="trb-btn" data-action="reaction" data-emoji="🤯" aria-label="Krasses">🤯</button><button type="button" class="trb-btn" data-action="reaction" data-emoji="❤️" aria-label="Herz">❤️</button></div></aside></div>'
   );
 }
@@ -2612,9 +2792,10 @@ function updateTafel(e, force) {
   emptyEl && emptyEl.classList.toggle("hidden", people.length > 0);
   let roundText = "Lobby", catText = "Die leichten Fünf", qLabelText = "Warte auf Start", dots = "", hudQ = "Die Show startet gleich", showTitle = "Auf der Bühne";
   let qVisible = !1, qKicker = "", qText = "", qSol = "", solVisible = !1, revealRows = "", qNote = "", noteVisible = !1;
+  let lockOverlayVisible = !1, lockOverlayHtml = "";
   let finVisible = !1, chrName = "Herausforderer", chrPts = 0, modName = "Lehrer", modPts = 0, finMeta = "";
   let champVisible = !1, champClass = "", champHtml = "", announce = "";
-  let duelVisible = !1, duelHtml = "", commentText = "", commentVisible = !1;
+  let duelVisible = !1, duelHtml = "", duelRead = !1, duelReadSub = "", commentText = "", commentVisible = !1;
   const dotsFor = (total, current, allDone) => {
     let out = "";
     for (let i = 0; i < total; i++) out += '<span class="dot' + (allDone || i < current ? " done" : "") + (!allDone && i === current ? " current" : "") + '"></span>';
@@ -2652,8 +2833,15 @@ function updateTafel(e, force) {
       }
     }
     if (a.duel) {
+      duelRead = duelTafelActive(e);
+      if (!duelRead && !namesOn && !before) {
+        qVisible = !1;
+        lockOverlayVisible = !0;
+        lockOverlayHtml = duelLockOverlayHtml(a.duel);
+      }
       duelVisible = !0;
       duelHtml = tafelDuelHtml(a.duel, !0);
+      duelReadSub = a.duel.student.name + " gegen " + a.duel.teacher.name + " – die Frage steht unten auf der Tafel. Alle anderen sehen nur ein Sperrbild.";
       hudQ = "⚡ Duell-Frage · " + a.duel.student.name + " gegen " + a.duel.teacher.name;
     }
   } else if (e.phase === "reveal" && e.reveal) {
@@ -2763,6 +2951,11 @@ function updateTafel(e, force) {
     s.tafelDotsHtml = dots;
     dotsEl.innerHTML = dots;
   }
+  setTafelHidden("tafelDuelRead", !duelRead);
+  setTafelHidden("tafelDuel", duelRead || !duelVisible);
+  if (duelRead) {
+    setTafelText("tafelDuelReadSub", duelReadSub);
+  }
   setTafelHidden("tafelQuestion", !qVisible);
   setTafelText("tafelQKicker", qVisible ? qKicker : "");
   setTafelText("tafelQText", qVisible ? qText : "");
@@ -2829,6 +3022,9 @@ function updateTafel(e, force) {
       duelEl.classList.add("hidden");
     }
   }
+  if (duelRead) setTafelHidden("tafelDuel", !0);
+  if (lockOverlayVisible) setTafelHidden("tafelHud", !0);
+  else setTafelHidden("tafelHud", !1);
   const commentEl = document.getElementById("tafelComment");
   if (commentEl) {
     if (commentVisible && commentText) {
@@ -2839,8 +3035,19 @@ function updateTafel(e, force) {
       commentEl.classList.add("hidden");
     }
   }
+  const lockEl = document.getElementById("tafelLock");
+  if (lockEl) {
+    if (lockOverlayVisible && lockOverlayHtml) {
+      lockEl.innerHTML !== lockOverlayHtml && (lockEl.innerHTML = lockOverlayHtml);
+      lockEl.classList.remove("hidden");
+    } else {
+      if (lockEl.innerHTML) lockEl.innerHTML = "";
+      lockEl.classList.add("hidden");
+    }
+  }
   setTafelText("tafelShowTitle", showTitle);
   setTafelText("tafelLiveStatus", tafelStatusText(e));
+  syncDuelMode(e);
   const modLine = document.getElementById("tafelModLine");
   if (modLine) {
     const teacherNames = (e.teacherRanking || []).map((x) => x.name);
@@ -2891,6 +3098,7 @@ function syncTafel() {
     s.tafelAnnounce = "";
     s.tafelSeen = new Set((e.players || []).filter((p) => p && p.id).map((p) => p.id));
     seenReactions = new Set();
+    s.duelModeKey = "";
     je();
     S.innerHTML = tafelHTML();
     S.classList.remove("tafel-anim");

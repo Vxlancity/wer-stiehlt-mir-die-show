@@ -17,6 +17,7 @@ Live-Quiz für die ganze Klasse, das komplett im Browser läuft – ohne Anmeldu
 - **Runde 1:** „Die leichten Fünf“ – 5 Fragen, 25 Sekunden
 - **Runde 2–4:** drei Kategorien – je 5 Fragen, 30 Sekunden, inklusive Schätzfragen (bis 500 Punkte)
 - **Duell-Fragen:** In jeder Kategorie-Runde ist die letzte Frage ein Duell. Die besten Schüler und der beste Lehrer treten direkt gegeneinander an – nur die beiden antworten, richtig gibt 200 Punkte fürs Team (Schätzfragen wie immer bis 500).
+  Die Duell-Frage wird live auf der Tafel hervorgehoben (Duell-Effekt). Alle anderen sehen statt der Frage ein Sperrbild: „Schau an die Tafel!“ – nur die Zuschauer-Tafel zeigt die Frage.
 - **Finale „Münzen oder nicht“:** der beste Kandidat gegen den Moderator, mit 3 Münzen und Ziel 5 Punkten
 - Zuschauer spielen nicht mit. Nur sie bekommen die Live-Tafel: ein Vollbild mit 3D-Bühne und Rangliste, sofort und dauerhaft. Host und Spieler sehen keine Tafel.
 
