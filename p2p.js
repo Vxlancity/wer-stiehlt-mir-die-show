@@ -11,6 +11,8 @@ export const BROKERS = [
   "wss://test.mosquitto.org:8081/"
 ];
 const ROOT = "kvl/w2/";
+const HOST_TOPIC = ROOT + "__host";
+const JOIN_WAIT_MS = 2600; // Wartezeit auf die Antwort des Hosts pro Versuch
 const CID_RE = /^[a-f0-9]{16}$/;
 const CODE_RE = /^[A-HJ-NP-Z2-9]{5}$/;
 const enc = new TextEncoder();
@@ -62,9 +64,14 @@ class MqttMini {
     this.subWaiters = new Map();
     this.pingTimer = 0;
     this._done = null;
+    this.attempt = null;
   }
 
   connect(timeoutMs = 4000) {
+    // Falls ein alter Verbindungsversuch noch läuft: sauber beenden.
+    if (this.attempt) { try { this.attempt.abort(); } catch { /* egal */ } }
+    const attempt = { aborted: false, abort: null };
+    this.attempt = attempt;
     return new Promise((resolve, reject) => {
       let settled = false;
       let timer = 0;
@@ -72,9 +79,11 @@ class MqttMini {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
+        if (this.attempt === attempt) this.attempt = null;
         if (ok) resolve(true);
         else reject(err || new Error("MQTT-Verbindung fehlgeschlagen."));
       };
+      attempt.abort = () => { attempt.aborted = true; done(false, new Error("Verbindung abgebrochen.")); try { this.close(); } catch { /* egal */ } };
       this._done = done;
       timer = setTimeout(() => { done(false, new Error("Zeitüberschreitung.")); try { this.close(); } catch { /* egal */ } }, timeoutMs);
       let ws;
@@ -87,7 +96,7 @@ class MqttMini {
       this.ws = ws;
       ws.binaryType = "arraybuffer";
       ws.onopen = () => {
-        if (this.closed) return;
+        if (this.closed || attempt.aborted) return;
         const body = concatBytes([
           encStr("MQTT"),
           Uint8Array.from([4, 0x02, (this.keepalive >> 8) & 255, this.keepalive & 255]),
@@ -95,16 +104,17 @@ class MqttMini {
         ]);
         this.sendRaw(packet(0x10, body));
       };
-      ws.onmessage = (ev) => this.onData(ev.data);
-      ws.onerror = () => done(false, new Error("Netzwerkfehler."));
+      ws.onmessage = (ev) => { if (attempt.aborted) return; this.onData(ev.data); };
+      ws.onerror = () => { if (!attempt.aborted) done(false, new Error("Netzwerkfehler.")); };
       ws.onclose = () => {
+        if (attempt.aborted) return;
         clearInterval(this.pingTimer);
         this.pingTimer = 0;
-        const intentional = this.closed;
+        if (this.closed) return;
         this.closed = true;
         this.connected = false;
         done(false, new Error("Verbindung geschlossen."));
-        if (!intentional) { try { this.h.onClose?.(); } catch { /* egal */ } }
+        try { this.h.onClose?.(); } catch { /* egal */ }
       };
     });
   }
@@ -187,7 +197,12 @@ class MqttMini {
       const pid = this.pid;
       const timer = setTimeout(() => { this.subWaiters.delete(pid); resolve(false); }, 2500);
       this.subWaiters.set(pid, { resolve, timer });
-      const body = concatBytes([Uint8Array.from([(pid >> 8) & 255, pid & 255]), encStr(topic), Uint8Array.from([0])]);
+      // Immer zwei Filter in einem SUBSCRIBE: Ziel-Topic und Host-Probe.
+      const body = concatBytes([
+        Uint8Array.from([(pid >> 8) & 255, pid & 255]),
+        encStr(topic), Uint8Array.from([0]),
+        encStr(HOST_TOPIC), Uint8Array.from([0])
+      ]);
       this.sendRaw(packet(0x82, body));
     });
   }
@@ -261,7 +276,7 @@ class HostSession {
 
   async start() {
     for (let n = 0; n < BROKERS.length; n++) {
-      const idx = (this.brokerIdx + n) % BROKERS.length;
+      const idx = n;
       try { await this.openBroker(idx); this.brokerIdx = idx; return; } catch { /* nächster Broker */ }
     }
     throw new Error("Keine Verbindung zum Live-Netzwerk. Prüfe deine Internetverbindung und versuche es noch einmal.");
@@ -281,11 +296,22 @@ class HostSession {
     }
     if (this.stopped) { mini.close(); throw new Error("gestoppt"); }
     this.mini = mini;
+    this.announceHost();
+    clearInterval(this.announceTimer);
+    this.announceTimer = setInterval(() => this.announceHost(), 1500);
     this.setStatus("connected");
     this.pushAllNow();
   }
+  // Sagt allen Clients, auf welchem Broker der Host sitzt.
+  announceHost() {
+    if (this.stopped || !this.mini) return;
+    try { this.mini.publish(HOST_TOPIC, JSON.stringify({ k: "host", code: this.code, b: BROKERS[this.brokerIdx] })); } catch { /* egal */ }
+    try { this.hostBrokerCb?.(this.code, BROKERS[this.brokerIdx]); } catch { /* egal */ }
+  }
   onDrop(mini) {
     if (this.stopped || mini !== this.mini) return;
+    clearInterval(this.announceTimer);
+    this.announceTimer = 0;
     this.mini = null;
     this.setStatus("disconnected");
     this.scheduleReconnect(800);
@@ -399,6 +425,7 @@ class HostSession {
     this.stopped = true;
     clearTimeout(this.pushTimer); clearTimeout(this.notifyTimer); clearTimeout(this.reconnectTimer);
     this.pushTimer = 0; this.notifyTimer = 0; this.reconnectTimer = 0;
+    clearInterval(this.announceTimer); this.announceTimer = 0;
     if (this.mini) { try { this.mini.close(); } catch { /* egal */ } this.mini = null; }
     this.status = "closed";
     if (hostSession === this) hostSession = null;
@@ -422,6 +449,19 @@ class ClientSession {
     this.closed = false;
     this.miss = 0;
     this.reconnectTimer = 0;
+    this.hostBroker = "";
+    this.hostSeenAt = 0;
+    this.autoBroker = false;
+    this.miniIdx = -1;
+    this.joinReq = null;
+    this.resolvers = new Map(); // id -> { resolve, reject, timer }
+    this.answers = new Map(); // id -> { resolve, reject, timer }  (fuer request)
+    this.hostListeners = [];
+  }
+  onHostAnnounce(code, url) {
+    if (code !== this.code || this.closed) return;
+    this.hostBroker = url;
+    this.hostSeenAt = Date.now();
   }
   base() { return ROOT + this.code; }
   subTopic() { return this.base() + "/s/" + this.cid; }
@@ -451,29 +491,48 @@ class ClientSession {
   async connectAny() {
     this.setStatus("connecting");
     let lastErr = null;
+    // Reihenfolge: Host-Broker (falls bekannt) zuerst, sonst fester Start-Index (0).
+    const hb = BROKERS.indexOf(this.hostBroker);
+    const startIdx = hb >= 0 ? hb : (this.autoBroker ? this.brokerIdx : 0);
+    let tries = 0;
     for (let k = 0; k < BROKERS.length; k++) {
       if (this.closed) break;
-      const idx = (this.brokerIdx + k) % BROKERS.length;
+      const idx = (startIdx + k) % BROKERS.length;
+      if (k > 0 && idx === (this.autoBroker ? this.brokerIdx : 0) && tries > 0) continue;
+      tries++;
       try { await this.openBroker(idx); this.brokerIdx = idx; return; } catch (e) { lastErr = e; }
     }
     if (!this.closed) this.setStatus("disconnected");
     throw lastErr || new Error("Keine Verbindung.");
   }
   async openBroker(idx) {
+    let sawHost = false;
     const mini = new MqttMini(BROKERS[idx], {
-      onMessage: (t, p) => this.onWire(t, p),
+      onMessage: (t, p) => {
+        if (t === HOST_TOPIC) {
+          try { const m = JSON.parse(p); if (m && m.k === "host") { sawHost = true; this.onHostAnnounce(m.code, m.b); this.notifyHostListeners(); } } catch { /* egal */ }
+          return;
+        }
+        this.onWire(t, p);
+      },
       onClose: () => this.onDrop(mini)
     });
     try {
       await mini.connect(3500);
       const ok = await mini.subscribe(this.subTopic());
       if (!ok) throw new Error("Abonnieren fehlgeschlagen.");
+      // Kurz auf die Host-Probe hören: sitzt der Host auf diesem Broker?
+      if (!sawHost) await new Promise((r) => setTimeout(r, 150));
     } catch (e) {
       mini.close();
       throw e;
     }
     if (this.closed) { mini.close(); throw new Error("Verbindung beendet."); }
+    const oldMini = this.mini;
     this.mini = mini;
+    this.miniIdx = idx;
+    this.openIdx = idx;
+    if (oldMini && oldMini !== mini) { try { oldMini.onClose = null; oldMini.close(); } catch { /* egal */ } }
     this.miss = 0;
     clearTimeout(this.reconnectTimer);
     this.reconnectTimer = 0;
@@ -482,13 +541,16 @@ class ClientSession {
   onDrop(mini) {
     if (this.closed || mini !== this.mini) return;
     this.mini = null;
+    this.miniIdx = -1;
     this.failPending();
     if (this.status !== "connecting") this.setStatus("disconnected");
     this.scheduleReconnect(700);
   }
   failPending() {
-    for (const [id, p] of [...this.awaiting]) {
-      this.awaiting.delete(id);
+    this.joinReq = 0;
+    for (const [id, rv] of [...this.resolvers]) { this.resolvers.delete(id); clearTimeout(rv.timer); const e = new Error("Verbindung unterbrochen."); e.timeout = true; try { rv.reject(e); } catch { /* egal */ } }
+    for (const [id, p] of [...this.answers]) {
+      this.answers.delete(id);
       clearTimeout(p.timer);
       const e = new Error("Verbindung unterbrochen.");
       e.timeout = true;
@@ -503,15 +565,19 @@ class ClientSession {
       this.ensureConnected().then(() => this.syncState()).catch(() => this.scheduleReconnect(1500));
     }, delay);
   }
-  dropAndAdvance() {
+  dropAndAdvance(skipStaleHost = true) {
     if (this.closed) return;
     clearTimeout(this.reconnectTimer);
     this.reconnectTimer = 0;
+    this.autoBroker = true;
+    if (skipStaleHost && this.hostBroker && Date.now() - this.hostSeenAt > 2500) this.hostBroker = "";
     const old = this.mini;
+    const cur = this.miniIdx >= 0 ? this.miniIdx : this.brokerIdx;
     this.mini = null;
-    if (old) { try { old.close(); } catch { /* egal */ } }
+    this.miniIdx = -1;
+    if (old) { try { old.onClose = null; old.close(); } catch { /* egal */ } }
     this.failPending();
-    this.brokerIdx = (this.brokerIdx + 1) % BROKERS.length;
+    this.brokerIdx = (cur + 1) % BROKERS.length;
     if (this.status !== "connecting") this.setStatus("connecting");
     this.scheduleReconnect(80);
   }
@@ -525,16 +591,48 @@ class ClientSession {
         return;
       }
       const id = ++this.seq;
+      const session = this;
       const timer = setTimeout(() => {
-        this.awaiting.delete(id);
+        session.answers.delete(id);
         const e = new Error("Zeitüberschreitung.");
         e.timeout = true;
         reject(e);
       }, timeoutMs);
-      this.awaiting.set(id, { resolve, reject, timer });
+      this.answers.set(id, { resolve, reject, timer });
       const ok = this.mini.publish(this.base() + "/r", JSON.stringify({ k: "req", id, cid: this.cid, path, body: body || {}, token: token || "" }));
       if (!ok) {
-        this.awaiting.delete(id);
+        this.answers.delete(id);
+        clearTimeout(timer);
+        const e = new Error("Senden fehlgeschlagen.");
+        e.timeout = true;
+        reject(e);
+      }
+    });
+  }
+
+  requestJoin(path, body, timeoutMs) {
+    return new Promise((resolve, reject) => {
+      if (this.closed || !this.mini || !this.mini.connected) {
+        const e = new Error("Keine Verbindung zum Host.");
+        e.timeout = true;
+        reject(e);
+        return;
+      }
+      const id = ++this.seq;
+      const session = this;
+      const timer = setTimeout(() => {
+        session.resolvers.delete(id);
+        if (session.joinReq === id) session.joinReq = 0;
+        const e = new Error("Zeitüberschreitung.");
+        e.timeout = true;
+        reject(e);
+      }, timeoutMs);
+      this.joinReq = id;
+      this.resolvers.set(id, { resolve, reject, timer });
+      const ok = this.mini.publish(this.base() + "/r", JSON.stringify({ k: "req", id, cid: this.cid, path, body: body || {}, token: "" }));
+      if (!ok) {
+        this.joinReq = 0;
+        this.resolvers.delete(id);
         clearTimeout(timer);
         const e = new Error("Senden fehlgeschlagen.");
         e.timeout = true;
@@ -549,9 +647,18 @@ class ClientSession {
     try { msg = JSON.parse(payload); } catch { return; }
     if (!msg) return;
     if (msg.k === "res") {
-      const p = this.awaiting.get(msg.id);
+      const rv = this.resolvers.get(msg.id);
+      if (rv) {
+        this.resolvers.delete(msg.id);
+        clearTimeout(rv.timer);
+        if (this.joinReq === msg.id) this.joinReq = 0;
+        if (msg.state) this.cache = msg.state;
+        rv.resolve(msg);
+        return;
+      }
+      const p = this.answers.get(msg.id);
       if (!p) return;
-      this.awaiting.delete(msg.id);
+      this.answers.delete(msg.id);
       clearTimeout(p.timer);
       if (msg.state) this.cache = msg.state;
       p.resolve(msg);
@@ -628,28 +735,57 @@ class ClientSession {
     throw failError(res.status || 400, res.error || "Aktion fehlgeschlagen.");
   }
 
+  notifyHostListeners() {
+    for (const fn of this.hostListeners) { try { fn(this.code, this.hostBroker); } catch { /* egal */ } }
+  }
   async join(name, storedToken) {
-    const total = BROKERS.length;
-    let network = false, timedOut = false;
-    for (let attempt = 0; attempt < total; attempt++) {
-      try { await this.ensureConnected(); }
-      catch { network = true; this.brokerIdx = (this.brokerIdx + 1) % BROKERS.length; continue; }
-      let res;
-      try {
-        res = await this.request("/api/join", { code: this.code, name, token: storedToken || undefined }, "", 1700);
-      } catch (e) {
-        timedOut = true;
-        this.dropAndAdvance();
-        continue;
+    // Bis zu zwei Runden über alle Broker. Pro Broker wird JOIN_WAIT_MS gewartet.
+    // Nutzt der Host denselben Broker, kommt die Antwort sofort. Sonst weiter zum nächsten Broker.
+    let network = false, timedOut = false, hostAnswered = false;
+    const st = this.code.charAt(0).charCodeAt(0);
+    for (let round = 0; round < 2; round++) {
+      for (let k = 0; k < BROKERS.length; k++) {
+        if (this.closed) break;
+        const idx = (st + (round * BROKERS.length) + k) % BROKERS.length;
+        // Falls noch eine alte Verbindung offen ist: schließen.
+        if (this.mini || this.connecting) this.dropAndAdvance(false);
+        this.autoBroker = false;
+        this.brokerIdx = idx;
+        clearTimeout(this.reconnectTimer);
+        this.reconnectTimer = 0;
+        try {
+          if (typeof navigator !== "undefined" && navigator.onLine === false) {
+            network = true;
+            throw new Error("offline");
+          }
+          await this.ensureConnected();
+        } catch {
+          network = true;
+          continue;
+        }
+        let res;
+        try {
+          res = await this.requestJoin("/api/join", { code: this.code, name, token: storedToken || undefined }, JOIN_WAIT_MS);
+        } catch (e) {
+          if (e && e.status) throw e;
+          timedOut = true;
+          continue;
+        }
+        hostAnswered = true;
+        if (res.ok) {
+          this.token = res.data.token;
+          if (res.state) this.cache = res.state;
+          this.miss = 0;
+          return res.data;
+        }
+        // 409 = Name schon vergeben (echte Antwort des Hosts).
+        if (res.status === 409) throw failError(409, res.error || "Dieser Name ist schon vergeben.");
+        // Andere Fehler (z. B. falscher Code) = der Host hat geantwortet.
       }
-      if (res.ok) {
-        this.token = res.data.token;
-        if (res.state) this.cache = res.state;
-        return res.data;
-      }
-      throw failError(res.status || 400, res.error || "Beitritt fehlgeschlagen.");
+      if (this.closed || network && !timedOut) break;
     }
     if (network && !timedOut) throw failError(0, "Keine Verbindung zum Live-Netzwerk. Prüfe dein Internet und versuche es noch einmal.");
+    if (hostAnswered) throw failError(0, "Der Host antwortet gerade nicht. Versuche es noch einmal.");
     throw failError(404, "Kein Host für diesen Code gefunden. Prüfe den Code und ob der Host die Seite geöffnet hat.");
   }
 
@@ -659,6 +795,7 @@ class ClientSession {
     clearTimeout(this.reconnectTimer);
     this.reconnectTimer = 0;
     if (this.mini) { try { this.mini.close(); } catch { /* egal */ } this.mini = null; }
+    this.miniIdx = -1;
     for (const [id, p] of [...this.awaiting]) {
       this.awaiting.delete(id);
       clearTimeout(p.timer);
@@ -675,6 +812,10 @@ const clientSessions = new Map();
 let currentRole = null;
 
 export function p2pSetRole(role) { currentRole = role || null; }
+// Meldet allen Client-Sessions im Tab, auf welchem Broker ein Host sitzt.
+export function p2pHostSeen(code, b) {
+  for (const s of clientSessions.values()) { try { s.onHostAnnounce?.(code, b); s.notifyHostListeners?.(); } catch { /* egal */ } }
+}
 
 // Ersetzt fetch("/api/…"): gleiche Pfade und Antwortformen wie der Server.
 export async function p2pApi(path, options = {}) {
@@ -756,6 +897,13 @@ export function p2pConnectLive({ room, ticketBody = {}, onStatus = () => {}, onM
     if (token) s.token = token;
     session = s;
     kind = "client";
+  }
+  if (kind === "host" && typeof listener.hostSeen === "function") {
+    const hs = listener.hostSeen;
+    session.hostBrokerCb = (c, b) => { try { hs(c, b); } catch { /* egal */ } };
+  }
+  if (kind === "client" && session.hostListeners && typeof listener.hostSeen === "function") {
+    session.hostListeners.push(listener.hostSeen);
   }
   session.attachLive(listener);
   return {

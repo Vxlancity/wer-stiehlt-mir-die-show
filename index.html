@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#f4eee0">
-<meta name="description" content="Wer stiehlt mir die Show? – Das Live-Quiz fürs Klassenzimmer: Lehrer moderieren, Schüler tippen um die Wette, im Finale fallen die Münzen. Läuft direkt im Browser, ohne Anmeldung.">
+<meta name="description" content="Wer stiehlt mir die Show? – Das Live-Quiz fürs Klassenzimmer: Alle Schüler spielen gegen bis zu 3 Lehrer, im Finale fallen die Münzen. Neue Zuschauer laufen auf der 3D-Bühne ein. Läuft direkt im Browser, ohne Anmeldung.">
 <title>Wer stiehlt mir die Show? – Das Klassenzimmer-Quiz</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20x1='0'%20y1='0'%20x2='1'%20y2='1'%3E%3Cstop%20offset='0'%20stop-color='%23ffd45a'/%3E%3Cstop%20offset='1'%20stop-color='%23ff9d3f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width='64'%20height='64'%20rx='16'%20fill='%230b0c1c'/%3E%3Ccircle%20cx='32'%20cy='32'%20r='19'%20fill='url(%23g)'/%3E%3Cpath%20d='M27%2023v9.5L24%2026l-2.5%206.5L25%2037v4h14v-4l3.5-4.5L40%2026l-3%206.5V23z'%20fill='%231a1206'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -17,11 +17,12 @@
   <header class="brand">
     <p class="brand-kicker"><span class="kicker-dot" aria-hidden="true"></span>Klassenzimmer-Show · 30 Plätze · Echtzeit</p>
     <h1 class="brand-title">Wer stiehlt <em>mir</em> die Show?</h1>
-    <p class="brand-sub">Ein Quiz-Studio fürs Klassenzimmer: Ein Lehrer (Moderator) gegen die Klasse – die Schüler tippen um die Wette, und im Finale entscheidet eine Münze, wem die Show gehört.</p>
+    <p class="brand-sub">Ein Quiz-Studio fürs Klassenzimmer: Alle Schüler spielen gegen bis zu drei Lehrer – jeder tippt um die Wette, und im Finale entscheidet eine Münze, wem die Show gehört.</p>
     <div class="brand-chips" aria-hidden="true">
       <span class="pill">Bis zu 30 Spieler</span>
+      <span class="pill">Schüler gegen bis zu 3 Lehrer</span>
       <span class="pill">Kein Login</span>
-      <span class="pill">3D-Bühne</span>
+      <span class="pill">3D-Bühne mit Einlauf</span>
       <span class="pill">Münzen-Finale</span>
     </div>
   </header>
@@ -34,10 +35,11 @@
         </div>
         <span class="card-stamp">Für den Host</span>
         <h2>Show starten</h2>
-        <p class="card-text">Du bist Show-Leitung: Du wählst die Kategorien, teilst die Rollen zu und startest die Sendung. Du entscheidest auch, ob du selbst als Moderator (Lehrer) gegen die Klasse mitspielst.</p>
+        <p class="card-text">Du bist Show-Leitung: Du wählst die Kategorien, teilst die Rollen zu und startest die Sendung. Du entscheidest auch, ob du selbst als Schüler oder Lehrer mitspielst.</p>
         <ul class="facts">
-          <li>Bis zu 30 Spieler – Zuschauer schauen im Vollbild zu</li>
-          <li>Beitritt per Code oder Link</li>
+          <li>Bis zu 30 Spieler – alle Schüler gegen bis zu 3 Lehrer</li>
+          <li>Zuschauer schauen im Vollbild zu – neue laufen auf der Bühne ein</li>
+          <li>Beitritt per Code oder Link – auch später als Zuschauer</li>
           <li>30 Pixel-Figuren für die 3D-Bühne</li>
           <li>Die leichten Fünf · 3 Kategorien · Münzen-Finale</li>
         </ul>
@@ -59,7 +61,7 @@
           <div id="joinError" class="form-error" role="alert"></div>
           <button type="submit" id="btnJoin" class="btn primary big">Beitreten</button>
         </form>
-        <p class="hint">Deine Rolle (Kandidat, Moderator oder Zuschauer) bekommst du vom Host. Als Zuschauer siehst du die Live-Tafel sofort im Vollbild; als Kandidat oder Moderator wartest du in der Lobby, bis die Show startet.</p>
+        <p class="hint">Deine Rolle (Schüler, Lehrer oder Zuschauer) bekommst du vom Host. Als Zuschauer siehst du die Live-Tafel sofort im Vollbild mit 3D-Bühne und Einlauf; als Schüler oder Lehrer wartest du in der Lobby, bis die Show startet. Du kannst auch später noch als Zuschauer einsteigen.</p>
       </section>
     </div>
 
@@ -70,7 +72,7 @@
       </div>
       <div class="flow-step">
         <span class="flow-num">02</span>
-        <div><strong>Rollen verteilen</strong><p>Kandidat, Moderator oder Zuschauer – der Host entscheidet in der Lobby. Ein Lehrer (Moderator) tritt gegen die Klasse an.</p></div>
+        <div><strong>Rollen verteilen</strong><p>Schüler, Lehrer oder Zuschauer – der Host entscheidet in der Lobby. Alle Schüler treten gegen bis zu drei Lehrer an.</p></div>
       </div>
       <div class="flow-step">
         <span class="flow-num">03</span>
@@ -78,11 +80,11 @@
       </div>
       <div class="flow-step">
         <span class="flow-num">04</span>
-        <div><strong>Finale &amp; 3D-Bühne</strong><p>Der beste Kandidat fordert den Moderator heraus. Zuschauer sehen die 3D-Bühne mit Rangliste im Vollbild.</p></div>
+        <div><strong>Finale &amp; 3D-Bühne</strong><p>Der beste Schüler fordert den besten Lehrer heraus. Zuschauer sehen die 3D-Bühne mit Rangliste im Vollbild; neue Zuschauer laufen ein.</p></div>
       </div>
     </div>
 
-    <p class="footer-note">Läuft komplett im Browser: Der Host-Tab ist das Studio, alle anderen verbinden sich live dazu. Jede richtige Antwort gibt 100 Punkte, Schätzfragen bis 500. Im Finale „Münzen oder nicht“ setzt du Münzen, um die Antwort des Lehrers anzuzweifeln.</p>
+    <p class="footer-note">Läuft komplett im Browser: Der Host-Tab ist das Studio, alle anderen verbinden sich live dazu. Jede richtige Antwort gibt 100 Punkte, Schätzfragen bis 500. Im Finale „Münzen oder nicht“ setzt der beste Schüler Münzen, um die Antwort des besten Lehrers anzuzweifeln.</p>
   </section>
 
   <section id="room" class="view hidden">
@@ -91,9 +93,9 @@
     <div id="playerPanel" class="hidden"></div>
   </section>
 
-  <section id="tafelWrap" class="tafel-wrap hidden" aria-label="Live-Tafel">
+  <section id="tafelWrap" class="tafel-wrap hidden" role="dialog" aria-modal="true" tabindex="-1" aria-label="Live-Tafel">
     <div class="tafel-frame">
-      <div class="tafel-bar"><span>Live-Tafel</span><span class="tafel-bar-right"><span id="tafelStage"></span><button type="button" id="tafelFsBtn" class="tafel-fs-btn hidden" data-action="tafel-fs" aria-pressed="false">Vollbild</button></span></div>
+      <div class="tafel-bar"><span>Live-Tafel</span><span class="tafel-bar-right"><span id="tafelStage" aria-hidden="true"></span><button type="button" id="tafelFsBtn" class="tafel-fs-btn hidden" data-action="tafel-fs">Vollbild</button></span></div>
       <div id="tafel" class="tafel-screen"></div>
     </div>
   </section>

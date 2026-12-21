@@ -1,5 +1,5 @@
 // „Wer stiehlt mir die Show?“ – Spieldaten und reine Regeln (ohne Datenbank).
-// Rollen: Kandidat (Schüler), Moderator (Lehrer), Zuschauer.
+// Rollen: Kandidat (Schüler), Lehrer, Zuschauer. Alle Schüler spielen gegen bis zu 3 Lehrer.
 // Ablauf: „Die leichten Fünf“ + 3 Kategorien (je 5 Fragen), dann Finale „Münzen oder nicht“.
 
 export const ROLE_STUDENT = "student";
@@ -21,7 +21,38 @@ export const QUIZ_RUNDEN = 4; // 0: Die leichten Fünf, 1–3: Kategorien
 export const SHOW_ROUNDS = QUIZ_RUNDEN + 1; // inkl. Finale (round 4)
 export const ROUND_FRAGEN = 5;
 export const SKIN_COUNT = 30;
-export const MAX_PLAYERS = 30; // Kandidaten + Moderatoren; Zuschauer zählen nicht mit
+export const MAX_PLAYERS = 30; // Kandidaten + Lehrer; Zuschauer zählen nicht mit
+export const MAX_TEACHERS = 3; // so viele Lehrer dürfen mitspielen
+
+// Teamwertung: Punkte aller Schüler gegen Punkte aller Lehrer.
+export function teamScores(players) {
+  let students = 0, teachers = 0, studentScore = 0, teacherScore = 0;
+  for (const p of Array.isArray(players) ? players : []) {
+    if (!p) continue;
+    if (p.role === ROLE_STUDENT) { students++; studentScore += Number(p.score) || 0; }
+    else if (p.role === ROLE_TEACHER) { teachers++; teacherScore += Number(p.score) || 0; }
+  }
+  return { students, teachers, studentScore, teacherScore };
+}
+
+// ---------- Namens-Show vor jeder Runde ----------
+export const NAMES_MAX_MS = 14000;
+export const NAMES_MIN_PER_MS = 450;
+export const NAMES_MAX_PER_MS = 1700;
+
+// Wie lange bleibt ein Name stehen? Zwischen 450 und 1700 ms, damit auch 30 Namen
+// in NAMES_MAX_MS passen.
+export function namesPerMs(count) {
+  const n = Math.max(1, Math.floor(Number(count)) || 1);
+  return Math.max(NAMES_MIN_PER_MS, Math.min(NAMES_MAX_PER_MS, Math.floor(NAMES_MAX_MS / n)));
+}
+
+// Gesamtdauer der Namens-Show in ms (0, wenn niemand auf der Bühne steht).
+export function namesIntroMs(count) {
+  const n = Math.max(0, Math.floor(Number(count)) || 0);
+  if (!n) return 0;
+  return Math.min(NAMES_MAX_MS, n * namesPerMs(n));
+}
 
 // ---------- „Die leichten Fünf“ ----------
 const EASY = [

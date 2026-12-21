@@ -6,13 +6,13 @@ import {
   ROLE_STUDENT, ROLE_TEACHER, ROLE_SPECTATOR, ROLES,
   ROUND_LEICHTE, ROUND_KATEGORIE,
   LIMIT_EASY_MS, LIMIT_KAT_MS, LIMIT_FINALE_MS, COUNTDOWN_MS,
-  FINALE_TARGET, FINALE_MAX, FINALE_COINS, QUIZ_RUNDEN, ROUND_FRAGEN, MAX_PLAYERS, SKIN_COUNT,
+  FINALE_TARGET, FINALE_MAX, FINALE_COINS, QUIZ_RUNDEN, ROUND_FRAGEN, MAX_PLAYERS, MAX_TEACHERS, SKIN_COUNT,
   EASY_QUESTIONS, kategorieFragen, pickKategorieFragen, shuffleCopy, normalizeOrder, validateOrder,
-  checkShowAnswer, roundPoints, finaleApply, finaleWinner, solutionText, KATEGORIE_LABEL, KAT_POOL,
-  FINALE_DECISION_FALLBACK_MS
+  checkShowAnswer, roundPoints, finaleApply, finaleWinner, solutionText, teamScores, KATEGORIE_LABEL, KAT_POOL,
+  FINALE_DECISION_FALLBACK_MS, namesPerMs, namesIntroMs
 } from "./show-core.js";
 
-const ROLE_LABEL = { student: "Kandidat", teacher: "Moderator", spectator: "Zuschauer", host: "Show-Leitung" };
+const ROLE_LABEL = { student: "Kandidat", teacher: "Lehrer", spectator: "Zuschauer", host: "Show-Leitung" };
 
 // ---------- Hilfsfunktionen ----------
 function fail(status, error) {
@@ -41,9 +41,17 @@ function firstFreeSkin(players) {
 }
 function findModerator(players, settings) {
   if (settings.hostPlays && settings.hostPlayerId) {
-    return players.find((p) => p.id === settings.hostPlayerId) || null;
+    const seat = players.find((p) => p.id === settings.hostPlayerId) || null;
+    if (seat && seat.role === ROLE_TEACHER) return seat;
   }
   return players.find((p) => p.role === ROLE_TEACHER) || null;
+}
+function stageCount(players) {
+  return players.filter((p) => p.role !== ROLE_SPECTATOR).length;
+}
+function namesCountdownMs(players, qindex) {
+  const intro = (Number(qindex) || 0) === 0 ? namesIntroMs(stageCount(players)) : 0;
+  return COUNTDOWN_MS + intro;
 }
 function planRounds(settings) {
   const order = normalizeOrder(settings && settings.order);
@@ -121,24 +129,29 @@ export class Room {
     const rawName = String(bodyObj.name == null ? "" : bodyObj.name).replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
     if (!rawName) return fail(400, "Bitte gib einen Namen ein.");
     if (rawName.length > 16) return fail(400, "Der Name darf höchstens 16 Zeichen lang sein.");
-    if (this.phase !== "lobby") return fail(409, "Die Show läuft schon. Beitreten ist nur in der Lobby möglich.");
+    // In der Lobby wird jeder Neue Kandidat. Läuft die Show schon, kommt er als Zuschauer
+    // dazu und läuft auf der Live-Tafel ins Studio ein.
+    const late = this.phase !== "lobby";
     const players = this.getPlayers();
     if (players.some((p) => p.name.toLowerCase() === rawName.toLowerCase())) {
       return fail(409, "Dieser Name ist schon vergeben. Wähle einen anderen.");
     }
-    const playerCount = players.filter((p) => p.role !== ROLE_SPECTATOR).length;
-    if (playerCount >= MAX_PLAYERS) return fail(409, "Alle 30 Spielplätze sind belegt. Der Host kann Zuschauer freistellen oder jemanden entfernen.");
+    if (!late) {
+      const playerCount = players.filter((p) => p.role !== ROLE_SPECTATOR).length;
+      if (playerCount >= MAX_PLAYERS) return fail(409, "Alle 30 Spielplätze sind belegt. Der Host kann Zuschauer freistellen oder jemanden entfernen.");
+    }
     if (players.length >= 80) return fail(409, "Der Raum ist voll.");
     const id = crypto.randomUUID();
     const playerToken = randomHex(24);
-    const avatar = firstFreeSkin(players.filter((p) => p.role !== ROLE_SPECTATOR));
+    const role = late ? ROLE_SPECTATOR : ROLE_STUDENT;
+    const avatar = firstFreeSkin(late ? players : players.filter((p) => p.role !== ROLE_SPECTATOR));
     const now = Date.now();
     this.players.push({
-      id, token: playerToken, name: rawName, role: ROLE_STUDENT,
+      id, token: playerToken, name: rawName, role,
       score: 0, coins: 0, avatar, joined_at: now, seq: this.seq++
     });
     this.touch(now);
-    return { ok: true, code: this.code, token: playerToken, playerId: id, rejoined: false };
+    return { ok: true, code: this.code, token: playerToken, playerId: id, rejoined: false, late, role };
   }
 
   // ---------- Lobby-Einstellungen ----------
@@ -151,28 +164,43 @@ export class Room {
     return { ok: true, order: valid };
   }
 
-  setHostPlay(hostPlays, name) {
+  setHostPlay(hostPlays, name, roleHint) {
     if (this.phase !== "lobby") return fail(409, "Das geht nur in der Lobby.");
     const settings = this.getSettings();
     const clean = cleanText(name, 16) || cleanText(settings.hostName, 16) || "Host";
     const now = Date.now();
     if (hostPlays) {
       const players = this.getPlayers();
-      const otherTeacher = players.find((p) => p.role === ROLE_TEACHER && p.id !== settings.hostPlayerId);
-      if (otherTeacher) return fail(409, otherTeacher.name + " ist schon als Moderator eingeteilt. Setze " + otherTeacher.name + " zuerst auf Kandidat oder Zuschauer.");
-      let id = typeof settings.hostPlayerId === "string" ? settings.hostPlayerId : "";
-      const existing = id ? players.find((p) => p.id === id) : null;
+      const prevId = typeof settings.hostPlayerId === "string" ? settings.hostPlayerId : "";
+      const existing = prevId ? players.find((p) => p.id === prevId) || null : null;
+      const otherTeachers = players.filter((p) => p.role === ROLE_TEACHER && (!existing || p.id !== existing.id));
+      const otherTeacher = otherTeachers[0] || null;
+      const hint = roleHint === ROLE_STUDENT || roleHint === ROLE_TEACHER ? roleHint : "";
+      let hostRole;
+      if (hint === ROLE_STUDENT) {
+        hostRole = ROLE_STUDENT;
+      } else if (hint === ROLE_TEACHER) {
+        if (otherTeachers.length >= MAX_TEACHERS) return fail(409, "Es können höchstens " + MAX_TEACHERS + " Lehrer mitspielen. Mache zuerst einen Lehrer zum Kandidaten oder Zuschauer.");
+        hostRole = ROLE_TEACHER;
+      } else {
+        hostRole = otherTeacher ? ROLE_STUDENT : ROLE_TEACHER;
+      }
+      if (hostRole === ROLE_STUDENT && !otherTeacher) {
+        return fail(409, "Wähle zuerst einen Spieler als Lehrer (Moderator). Dann kannst du als Schüler mitspielen.");
+      }
+      let id = prevId;
       if (!existing) {
         const seats = players.filter((p) => p.role !== ROLE_SPECTATOR);
         if (seats.length >= MAX_PLAYERS) return fail(409, "Alle 30 Spielplätze sind belegt. Mach zuerst jemanden zum Zuschauer.");
         id = "host:" + crypto.randomUUID();
         const avatar = firstFreeSkin(seats);
         this.players.push({
-          id, token: randomHex(24), name: clean, role: ROLE_TEACHER,
+          id, token: randomHex(24), name: clean, role: hostRole,
           score: 0, coins: 0, avatar, joined_at: now, seq: this.seq++
         });
       } else {
-        existing.role = ROLE_TEACHER;
+        id = existing.id;
+        existing.role = hostRole;
         existing.name = clean;
       }
       this.settings = { order: settings.order, hostPlays: true, hostPlayerId: id, hostName: clean };
@@ -188,7 +216,7 @@ export class Room {
     if (this.phase !== "lobby") return fail(409, "Rollen können nur in der Lobby geändert werden.");
     if (!ROLES.includes(role)) return fail(400, "Ungültige Rolle.");
     const settings = this.getSettings();
-    if (playerId === settings.hostPlayerId) return fail(400, "Deinen eigenen Platz steuerst du über die Option „Ja, als Moderator“.");
+    if (playerId === settings.hostPlayerId) return fail(400, "Deinen eigenen Platz steuerst du über „Spielst du selbst mit?“.");
     const players = this.getPlayers();
     const target = players.find((p) => p.id === String(playerId || ""));
     if (!target) return fail(404, "Spieler nicht gefunden.");
@@ -199,12 +227,8 @@ export class Room {
       if (seats.some((p) => String(p.avatar) === String(target.avatar))) avatar = firstFreeSkin(seats);
     }
     if (role === ROLE_TEACHER) {
-      if (settings.hostPlays) return fail(409, "Du spielst selbst als Moderator. Andere können nur Kandidat oder Zuschauer sein.");
-      for (const p of this.players) if (p.role === ROLE_TEACHER && p.id !== target.id) p.role = ROLE_STUDENT;
-      target.role = ROLE_TEACHER;
-      target.avatar = String(avatar);
-      this.touch();
-      return { ok: true };
+      const others = players.filter((p) => p.role === ROLE_TEACHER && p.id !== target.id).length;
+      if (others >= MAX_TEACHERS) return fail(409, "Es können höchstens " + MAX_TEACHERS + " Lehrer mitspielen. Mache zuerst einen Lehrer zum Kandidaten oder Zuschauer.");
     }
     target.role = role;
     target.avatar = String(avatar);
@@ -247,7 +271,7 @@ export class Room {
     const players = this.getPlayers();
     const moderator = findModerator(players, settings);
     const students = players.filter((p) => p.role === ROLE_STUDENT);
-    if (!moderator) return fail(400, "Bestimme einen Spieler als Moderator (Lehrer) oder wähle bei „Spielst du selbst mit?“ die Option „Ja, als Moderator“.");
+    if (!moderator) return fail(400, "Bestimme mindestens einen Spieler als Lehrer (Moderator) oder wähle bei „Spielst du selbst mit?“ die Option „Ja, als Lehrer“.");
     if (!students.length) return fail(400, "Teile mindestens einen Spieler als Kandidat ein.");
     const plan = planRounds(settings);
     const now = Date.now();
@@ -270,7 +294,6 @@ export class Room {
   answerShow(player, body) {
     if (this.phase !== "show") return fail(409, "Gerade läuft keine Frage.");
     if (player.role === ROLE_SPECTATOR) return fail(403, "Zuschauer spielen nicht mit.");
-    if (player.role === ROLE_TEACHER) return fail(403, "Als Moderator antwortest du nicht mit.");
     const rinfo = this.rounds[this.round] || null;
     const q = rinfo && rinfo.fragen ? rinfo.fragen[this.qindex] : null;
     if (!q) return fail(409, "Keine Frage gefunden.");
@@ -279,7 +302,7 @@ export class Room {
     if (answer.length > 80) return fail(400, "Die Antwort ist zu lang (maximal 80 Zeichen).");
     const limitMs = rinfo.id === ROUND_LEICHTE ? LIMIT_EASY_MS : LIMIT_KAT_MS;
     const now = Date.now();
-    const startsAt = this.round_started_at + COUNTDOWN_MS;
+    const startsAt = this.round_started_at + namesCountdownMs(this.players, this.qindex);
     if (now < startsAt) return fail(409, "Die Frage startet gleich erst.");
     if (now > startsAt + limitMs + 300) return fail(409, "Zu spät! Die Zeit ist um.");
     const pts = rinfo.id === ROUND_KATEGORIE ? roundPoints(q, answer) : (checkShowAnswer(q, answer) ? 100 : 0);
@@ -288,10 +311,10 @@ export class Room {
     }
     this.answers.push({ round: this.round, qindex: this.qindex, playerId: player.id, answer, points: pts, createdAt: now });
     player.score = this.answers.filter((a) => a.playerId === player.id).reduce((sum, a) => sum + a.points, 0);
-    const studentIds = new Set(this.players.filter((p) => p.role === ROLE_STUDENT).map((p) => p.id));
-    const answeredCount = this.answers.filter((a) => a.round === this.round && a.qindex === this.qindex && studentIds.has(a.playerId)).length;
+    const activeIds = new Set(this.players.filter((p) => p.role !== ROLE_SPECTATOR).map((p) => p.id));
+    const answeredCount = this.answers.filter((a) => a.round === this.round && a.qindex === this.qindex && activeIds.has(a.playerId)).length;
     this.touch(now);
-    return { ok: true, answer, points: pts, answeredCount, playerCount: studentIds.size };
+    return { ok: true, answer, points: pts, answeredCount, playerCount: activeIds.size };
   }
 
   revealShow() {
@@ -355,15 +378,22 @@ export class Room {
     const players = this.getPlayers();
     const settings = this.getSettings();
     const moderator = findModerator(players, settings);
-    if (!moderator) return fail(409, "Kein Moderator gefunden.");
+    if (!moderator) return fail(409, "Kein Lehrer gefunden.");
     const students = players.filter((p) => p.role === ROLE_STUDENT)
       .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name, "de"));
     const best = students[0];
     if (!best) return fail(409, "Kein Kandidat für das Finale gefunden.");
+    // Der beste Lehrer (bei Gleichstand zuerst der Moderator) fordert den besten Schüler heraus.
+    const teachers = players.filter((p) => p.role === ROLE_TEACHER).sort((a, b) =>
+      (b.score - a.score) ||
+      ((b.id === moderator.id ? 1 : 0) - (a.id === moderator.id ? 1 : 0)) ||
+      (a.joined_at - b.joined_at) || a.name.localeCompare(b.name, "de"));
+    const bestTeacher = teachers[0] || moderator;
+    if (!bestTeacher) return fail(409, "Kein Lehrer für das Finale gefunden.");
     const fqs = buildFinaleQuestions();
     const fin = {
       finalists: [{ id: best.id, name: best.name }],
-      modId: moderator.id, modName: moderator.name,
+      modId: bestTeacher.id, modName: bestTeacher.name,
       q: 0, qTotal: fqs.length, chr: 0, mod: 0, coins: FINALE_COINS,
       step: "answer", qStartedAt: now, roundId: now, lastReveal: null, history: [], done: false, winner: null
     };
@@ -388,7 +418,7 @@ export class Room {
     if (fin.done) return fail(409, "Das Finale ist vorbei.");
     if (fin.step === "decision") return fail(409, "Der Herausforderer entscheidet gerade.");
     if (fin.step !== "answer") return fail(409, "Warte auf die nächste Frage.");
-    if (!actor) return fail(403, "Nur der Herausforderer und der Moderator antworten im Finale.");
+    if (!actor) return fail(403, "Nur der Herausforderer und der Lehrer antworten im Finale.");
     if (actor.role === ROLE_SPECTATOR) return fail(403, "Zuschauer spielen nicht mit.");
     const q = this.questions[fin.q];
     if (!q) return fail(409, "Keine Frage gefunden.");
@@ -497,15 +527,20 @@ export class Room {
     const students = players.filter((p) => p.role === ROLE_STUDENT)
       .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name, "de"));
     const teachers = players.filter((p) => p.role === ROLE_TEACHER);
-    const moderator = hostSeat || teachers[0] || null;
+    const teacherRanking = teachers.slice()
+      .sort((a, b) => b.score - a.score || a.joined_at - b.joined_at || a.name.localeCompare(b.name, "de"));
+    const moderator = hostSeat && hostSeat.role === ROLE_TEACHER ? hostSeat : (teachers[0] || null);
     const actorId = host ? (hostSeat ? hostSeat.id : null) : fresh.id;
+    const self = host ? (hostSeat && hostSeat.role !== ROLE_SPECTATOR ? hostSeat : null) : fresh;
+    const ts = teamScores(players);
     const you = host
       ? {
           isHost: true,
           id: hostSeat ? hostSeat.id : null,
           actorId,
-          role: hostSeat ? ROLE_TEACHER : "host",
-          displayRole: hostSeat ? "Moderator" : "Show-Leitung",
+          role: hostSeat ? hostSeat.role : "host",
+          displayRole: hostSeat ? (ROLE_LABEL[hostSeat.role] || hostSeat.role) : "Show-Leitung",
+          mode: hostSeat ? (hostSeat.role === ROLE_STUDENT ? "hoststudent" : "hostteacher") : "host",
           name: hostSeat ? hostSeat.name : settings.hostName,
           avatar: hostSeat ? String(hostSeat.avatar || "") : ""
         }
@@ -515,6 +550,7 @@ export class Room {
           actorId,
           role: fresh.role,
           displayRole: ROLE_LABEL[fresh.role] || fresh.role,
+          mode: fresh.role === ROLE_STUDENT ? "student" : fresh.role === ROLE_TEACHER ? "teacher" : "spectator",
           name: fresh.name,
           avatar: String(fresh.avatar || "")
         };
@@ -532,6 +568,12 @@ export class Room {
         avatar: String(p.avatar || ""), isHostSeat: p.id === settings.hostPlayerId
       })),
       ranking: students.map((p, i) => ({ rank: i + 1, id: p.id, name: p.name, score: p.score, avatar: String(p.avatar || "") })),
+      teacherRanking: teacherRanking.map((p, i) => ({ rank: i + 1, id: p.id, name: p.name, score: p.score, avatar: String(p.avatar || "") })),
+      teams: {
+        students: { score: ts.studentScore, count: ts.students },
+        teachers: { score: ts.teacherScore, count: ts.teachers }
+      },
+      maxTeachers: MAX_TEACHERS,
       counts: {
         students: students.length,
         teachers: teachers.length,
@@ -542,7 +584,8 @@ export class Room {
         order: settings.order,
         hostPlays: settings.hostPlays,
         hostName: settings.hostName,
-        hostPlayerId: settings.hostPlays ? settings.hostPlayerId : ""
+        hostPlayerId: settings.hostPlays ? settings.hostPlayerId : "",
+        hostRole: hostSeat ? hostSeat.role : ""
       },
       moderator: moderator ? {
         id: moderator.id, name: moderator.name, avatar: String(moderator.avatar || ""),
@@ -559,7 +602,7 @@ export class Room {
     if (this.phase === "lobby") {
       state.canStart = !!(moderator && students.length >= 1);
       state.startHint = !moderator
-        ? "Bestimme einen Spieler als Moderator oder wähle bei „Spielst du selbst mit?“ die Option „Ja, als Moderator“."
+        ? "Bestimme mindestens einen Spieler als Lehrer (Moderator) oder wähle bei „Spielst du selbst mit?“ die Option „Ja, als Lehrer“."
         : (!students.length ? "Teile mindestens einen Spieler als Kandidat ein." : "");
       return state;
     }
@@ -570,13 +613,16 @@ export class Room {
       const fragen = (rinfo && rinfo.fragen) || [];
       const q = fragen[this.qindex] || null;
       const kat = rinfo ? rinfo.kategorie : "leichte";
-      const studentIds = new Set(students.map((p) => p.id));
-      const answeredCount = this.answers.filter((a) => a.round === this.round && a.qindex === (this.qindex || 0) && studentIds.has(a.playerId)).length;
+      const activePlayers = players.filter((p) => p.role !== ROLE_SPECTATOR);
+      const activeIds = new Set(activePlayers.map((p) => p.id));
+      const answeredCount = this.answers.filter((a) => a.round === this.round && a.qindex === (this.qindex || 0) && activeIds.has(a.playerId)).length;
       let myAnswer = null;
-      if (fresh && fresh.role === ROLE_STUDENT) {
-        const mine = this.answers.find((a) => a.round === this.round && a.qindex === (this.qindex || 0) && a.playerId === fresh.id);
+      if (self && self.role !== ROLE_SPECTATOR) {
+        const mine = this.answers.find((a) => a.round === this.round && a.qindex === (this.qindex || 0) && a.playerId === self.id);
         myAnswer = mine ? mine.answer : null;
       }
+      const namesN = stageCount(players);
+      const namesIntro = (this.qindex || 0) === 0 ? namesIntroMs(namesN) : 0;
       state.show = {
         round: this.round,
         roundNo: this.round + 1,
@@ -587,11 +633,13 @@ export class Room {
         kategorie: kat,
         kategorieLabel: KATEGORIE_LABEL[kat] || kat,
         roundStartedAt: this.round_started_at,
-        countdownMs: COUNTDOWN_MS,
+        countdownMs: COUNTDOWN_MS + namesIntro,
+        namesIntroMs: namesIntro,
+        namesPerMs: namesPerMs(namesN),
         limitMs: rinfo && rinfo.id === "leichte" ? LIMIT_EASY_MS : LIMIT_KAT_MS,
         question: q ? { text: q.text, typ: q.typ, einheit: q.einheit || "" } : null,
         answeredCount,
-        playerCount: students.length,
+        playerCount: activePlayers.length,
         myAnswer,
         plan: rounds.map((r) => ({ kategorie: r.kategorie, titel: r.titel }))
       };
@@ -605,10 +653,10 @@ export class Room {
       const q = fragen[this.qindex] || null;
       const rows = this.answers.filter((a) => a.round === this.round && a.qindex === (this.qindex || 0));
       const by = new Map(rows.map((r) => [r.playerId, r]));
-      const results = students.map((p) => {
+      const results = players.filter((p) => p.role !== ROLE_SPECTATOR).map((p) => {
         const a = by.get(p.id);
         return {
-          id: p.id, name: p.name, avatar: String(p.avatar || ""),
+          id: p.id, name: p.name, avatar: String(p.avatar || ""), role: p.role,
           answer: a ? a.answer : null,
           points: a ? a.points : 0,
           correct: !!(a && a.points > 0)
@@ -631,7 +679,7 @@ export class Room {
         results,
         winners,
         maxPoints,
-        myResult: fresh && fresh.role === ROLE_STUDENT ? (results.find((r) => r.id === fresh.id) || null) : null,
+        myResult: self && self.role !== ROLE_SPECTATOR ? (results.find((r) => r.id === self.id) || null) : null,
         next: {
           hasMoreInRound: (this.qindex || 0) + 1 < fragen.length,
           hasMoreRounds: this.round + 1 < QUIZ_RUNDEN
@@ -654,7 +702,7 @@ export class Room {
         } : null,
         moderator: {
           id: fin.modId || (modP ? modP.id : ""),
-          name: modP ? modP.name : (fin.modName || "Moderator"),
+          name: modP ? modP.name : (fin.modName || "Lehrer"),
           avatar: modP ? String(modP.avatar || "") : ""
         }
       };
@@ -676,7 +724,7 @@ export class Room {
       const qs = this.questions || [];
       const q = qs[fin.q] || null;
       const by = new Map(this.finaleAnswers.filter((a) => a.qindex === (fin.q || 0)).map((a) => [a.playerId, a.answer]));
-      const isChr = !!(fresh && meta.challenger && fresh.id === meta.challenger.id && fresh.role === ROLE_STUDENT);
+      const isChr = !!(self && meta.challenger && self.id === meta.challenger.id && self.role === ROLE_STUDENT);
       const isModActor = !!(actorId && actorId === fin.modId);
       const step = fin.step || "answer";
       const chrAnswered = !!(meta.challenger && by.has(meta.challenger.id));
@@ -755,7 +803,7 @@ export class Room {
         out.order = res.order;
       }
       if (b.hostPlays !== undefined) {
-        const res = this.setHostPlay(!!b.hostPlays, b.hostName);
+        const res = this.setHostPlay(!!b.hostPlays, b.hostName, b.hostRole || b.role);
         if (!res.ok) return res;
         out.hostPlays = res.hostPlays;
       }
@@ -780,7 +828,7 @@ export class Room {
       let actorId;
       if (auth.host) {
         const st = this.getSettings();
-        if (!st.hostPlays || !st.hostPlayerId) return fail(400, "Wähle zuerst bei „Spielst du selbst mit?“ die Option „Ja, als Moderator“, um eine Figur zu wählen.");
+        if (!st.hostPlays || !st.hostPlayerId) return fail(400, "Wähle zuerst bei „Spielst du selbst mit?“ eine Option, um eine Figur zu wählen.");
         actorId = st.hostPlayerId;
       } else {
         actorId = auth.player.id;
@@ -799,8 +847,15 @@ export class Room {
 
     if (path === "/api/answer") {
       if (this.phase === "show") {
-        if (auth.host || !auth.player) return fail(403, "Nur Kandidaten antworten auf die Quizfragen.");
-        const res = this.answerShow(auth.player, b);
+        let actor = null;
+        if (auth.host) {
+          const st = this.getSettings();
+          if (st.hostPlays && st.hostPlayerId) actor = this.players.find((p) => p.id === st.hostPlayerId) || null;
+        } else {
+          actor = auth.player || null;
+        }
+        if (!actor) return fail(403, "Nur Kandidaten antworten auf die Quizfragen.");
+        const res = this.answerShow(actor, b);
         if (!res.ok) return res;
         return wrap(res);
       }
@@ -824,7 +879,7 @@ export class Room {
         const now = Date.now();
         const rinfo = this.rounds[this.round] || null;
         const limit = rinfo && rinfo.id === "leichte" ? LIMIT_EASY_MS : LIMIT_KAT_MS;
-        if (!auth.host && now < this.round_started_at + COUNTDOWN_MS + limit - 100) {
+        if (!auth.host && now < this.round_started_at + namesCountdownMs(this.players, this.qindex) + limit - 100) {
           return fail(403, "Vor Ablauf der Zeit darf nur der Host auflösen.");
         }
         const res = this.revealShow();
@@ -833,7 +888,7 @@ export class Room {
       if (this.phase === "finale") {
         const res = this.advanceFinale();
         if (res.ok) return { ok: true, data: { changed: true } };
-        if (res.tooEarly) return fail(409, "Der Moderator antwortet noch.");
+        if (res.tooEarly) return fail(409, "Der Lehrer antwortet noch.");
         // Hängt die Entscheidung (Herausforderer offline), darf der Host nach Ablauf ohne Zweifel weitergehen.
         const fin = this.fin || {};
         if (fin.step === "decision" && !fin.done && auth.host) {
@@ -859,7 +914,14 @@ export class Room {
     }
 
     if (path === "/api/finale/zweifel") {
-      const actorId = auth.host ? null : auth.player.id;
+      let actorId = null;
+      if (auth.host) {
+        const st = this.getSettings();
+        const seat = st.hostPlays && st.hostPlayerId ? this.players.find((p) => p.id === st.hostPlayerId) || null : null;
+        actorId = seat ? seat.id : null;
+      } else {
+        actorId = auth.player.id;
+      }
       const res = this.resolveFinale(actorId, !!b.zweifel);
       if (!res.ok) return res;
       return { ok: true, data: { ok: true, winner: res.winner || null } };

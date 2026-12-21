@@ -7,10 +7,10 @@ Live-Quiz für die ganze Klasse, das komplett im Browser läuft – ohne Anmeldu
 ## So funktioniert's
 
 - Der Host erstellt die Show. Sein Browser-Tab ist das Studio.
-- Die Klasse tritt per Code oder Link bei: bis zu 30 Spielplätze, Zuschauer schauen extra zu.
+- Die Klasse tritt per Code oder Link bei: bis zu drei Spieler (Schüler oder Lehrer), Zuschauer schauen extra zu.
 - Die Verbindung läuft live über öffentliche MQTT-WebSockets (HiveMQ, EMQX, Mosquitto). Es werden kein Konto und kein Server gebraucht.
 - Der Host-Tab muss geöffnet bleiben. Wird er neu geladen, endet der Raum und der Host erstellt eine neue Show.
-- Rollen verteilt der Host in der Lobby: Kandidat, Moderator (Lehrer) oder Zuschauer. Antworten werden immer getippt.
+- Die Rollen verteilt der Host in der Lobby: Spieler (Schüler gegen Lehrer) oder Zuschauer. Antworten werden immer getippt.
 
 ## Ablauf der Show
 
@@ -25,4 +25,4 @@ Live-Quiz für die ganze Klasse, das komplett im Browser läuft – ohne Anmeldu
 - `engine.js`, `p2p.js`, `show-core.js`, `skins.js`, `tafel3d.js` – Spiellogik, Live-Verbindung, Show-Regeln, Pixel-Figuren, 3D-Bühne.
 - Alles liegt im Wurzelverzeichnis, weil GitHub Pages direkt daraus veröffentlicht.
 
-Lokal ausprobieren: einen beliebigen statischen Server im Ordner `public/` starten, zum Beispiel `python -m http.server 8080`, und `http://localhost:8080/` öffnen.
+Lokal ausprobieren: einen beliebigen statischen Server im Ordner `repo/` starten, zum Beispiel `python -m http.server 8080`, und `http://localhost:8080/` öffnen.
