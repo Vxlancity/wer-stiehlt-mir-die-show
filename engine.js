@@ -90,6 +90,9 @@ export class Room {
     this.players = [];
     this.answers = [];
     this.finaleAnswers = [];
+    this.duel = null;
+    this.reactions = [];
+    this.reactionSeq = 0;
     this.seq = 0;
     this.closed = false;
   }
@@ -116,6 +119,35 @@ export class Room {
     const player = this.players.find((p) => p.token === token) || null;
     if (!player) return null;
     return { host: false, player };
+  }
+
+  // ---------- Duell-Frage: Die Besten aus beiden Teams treten direkt an ----------
+  // In jeder Kategorie-Runde ist die letzte Frage ein Duell. Die beiden Besten werden
+  // beim Start der Frage bestimmt und bleiben für die ganze Frage gesetzt.
+  computeDuel() {
+    if (this.phase !== "show") return null;
+    const rinfo = this.rounds[this.round] || null;
+    if (!rinfo || rinfo.id !== ROUND_KATEGORIE) return null;
+    const fragen = rinfo.fragen || [];
+    if ((this.qindex || 0) !== fragen.length - 1) return null;
+    const players = this.getPlayers();
+    const rank = (list) => list.slice().sort((a, b) => (b.score - a.score) || (a.joined_at - b.joined_at) || (a.seq - b.seq) || a.name.localeCompare(b.name, "de"));
+    const bestStudent = rank(players.filter((p) => p.role === ROLE_STUDENT))[0] || null;
+    const bestTeacher = rank(players.filter((p) => p.role === ROLE_TEACHER))[0] || null;
+    if (!bestStudent || !bestTeacher) return null;
+    return { studentId: bestStudent.id, teacherId: bestTeacher.id };
+  }
+  duelInfo() {
+    if (this.phase !== "show" || !this.duel) return null;
+    const rinfo = this.rounds[this.round] || null;
+    if (!rinfo || rinfo.id !== ROUND_KATEGORIE) return null;
+    const fragen = rinfo.fragen || [];
+    if ((this.qindex || 0) !== fragen.length - 1) return null;
+    const players = this.getPlayers();
+    const student = players.find((p) => p.id === this.duel.studentId && p.role === ROLE_STUDENT) || null;
+    const teacher = players.find((p) => p.id === this.duel.teacherId && p.role === ROLE_TEACHER) || null;
+    if (!student || !teacher) return null;
+    return { student, teacher };
   }
 
   // ---------- Beitritt ----------
@@ -277,6 +309,8 @@ export class Room {
     const now = Date.now();
     this.answers = [];
     this.finaleAnswers = [];
+    this.duel = null;
+    this.reactions = [];
     for (const p of this.players) { p.score = 0; p.coins = 0; }
     this.phase = "show";
     this.round = 0;
@@ -297,6 +331,10 @@ export class Room {
     const rinfo = this.rounds[this.round] || null;
     const q = rinfo && rinfo.fragen ? rinfo.fragen[this.qindex] : null;
     if (!q) return fail(409, "Keine Frage gefunden.");
+    const duel = this.duelInfo();
+    if (duel && player.id !== duel.student.id && player.id !== duel.teacher.id) {
+      return fail(403, "Duell-Frage: Nur " + duel.student.name + " und " + duel.teacher.name + " treten gegeneinander an.");
+    }
     const answer = cleanText(body && body.answer, 81);
     if (!answer) return fail(400, "Schreibe zuerst eine Antwort.");
     if (answer.length > 80) return fail(400, "Die Antwort ist zu lang (maximal 80 Zeichen).");
@@ -305,7 +343,8 @@ export class Room {
     const startsAt = this.round_started_at + namesCountdownMs(this.players, this.qindex);
     if (now < startsAt) return fail(409, "Die Frage startet gleich erst.");
     if (now > startsAt + limitMs + 300) return fail(409, "Zu spät! Die Zeit ist um.");
-    const pts = rinfo.id === ROUND_KATEGORIE ? roundPoints(q, answer) : (checkShowAnswer(q, answer) ? 100 : 0);
+    let pts = rinfo.id === ROUND_KATEGORIE ? roundPoints(q, answer) : (checkShowAnswer(q, answer) ? 100 : 0);
+    if (duel && q.typ !== "estimate" && pts > 0) pts = 200;
     if (this.answers.some((a) => a.round === this.round && a.qindex === this.qindex && a.playerId === player.id)) {
       return fail(409, "Du hast schon geantwortet.");
     }
@@ -335,6 +374,7 @@ export class Room {
         this.phase = "show";
         this.round_started_at = now;
         this.reveal_at = now + limit;
+        this.duel = this.computeDuel();
         this.touch(now);
         return { ok: true, kind: "question" };
       }
@@ -348,6 +388,7 @@ export class Room {
         this.phase = "show";
         this.round_started_at = now;
         this.reveal_at = now + limit;
+        this.duel = null;
         this.touch(now);
         return { ok: true, kind: "round" };
       }
@@ -368,6 +409,7 @@ export class Room {
       }
       this.fin = { ...fin, q: fin.q + 1, step: "answer", qStartedAt: now, roundId: now, lastReveal: null };
       this.round_started_at = now;
+      this.duel = null;
       this.touch(now);
       return { ok: true, kind: "finale_question" };
     }
@@ -406,6 +448,7 @@ export class Room {
     this.questions = fqs;
     this.round_started_at = now;
     this.reveal_at = 0;
+    this.duel = null;
     this.fin = fin;
     this.touch(now);
     return { ok: true, kind: "finale" };
@@ -502,6 +545,8 @@ export class Room {
     if (this.phase !== "ended") return fail(409, "Die Show ist noch nicht zu Ende.");
     this.answers = [];
     this.finaleAnswers = [];
+    this.duel = null;
+    this.reactions = [];
     for (const p of this.players) { p.score = 0; p.coins = 0; }
     const now = Date.now();
     this.phase = "lobby";
@@ -596,7 +641,8 @@ export class Room {
       limits: {
         countdownMs: COUNTDOWN_MS, easyMs: LIMIT_EASY_MS, katMs: LIMIT_KAT_MS,
         finaleMs: LIMIT_FINALE_MS, target: FINALE_TARGET, coins: FINALE_COINS
-      }
+      },
+      reactions: (this.reactions || []).filter((r) => now - r.at < 8000).map((r) => ({ id: r.id, emoji: r.emoji, name: r.name, role: r.role, at: r.at }))
     };
 
     if (this.phase === "lobby") {
@@ -643,6 +689,15 @@ export class Room {
         myAnswer,
         plan: rounds.map((r) => ({ kategorie: r.kategorie, titel: r.titel }))
       };
+      const duel = this.duelInfo();
+      if (duel) {
+        const answeredBy = (id) => this.answers.some((a) => a.round === this.round && a.qindex === (this.qindex || 0) && a.playerId === id);
+        state.show.duel = {
+          points: q && q.typ === "estimate" ? "bis 500" : 200,
+          student: { id: duel.student.id, name: duel.student.name, avatar: String(duel.student.avatar || ""), score: duel.student.score, answered: answeredBy(duel.student.id) },
+          teacher: { id: duel.teacher.id, name: duel.teacher.name, avatar: String(duel.teacher.avatar || ""), score: duel.teacher.score, answered: answeredBy(duel.teacher.id) }
+        };
+      }
       return state;
     }
 
@@ -685,6 +740,20 @@ export class Room {
           hasMoreRounds: this.round + 1 < QUIZ_RUNDEN
         }
       };
+      if (this.duel && rinfo && rinfo.id === ROUND_KATEGORIE && (this.qindex || 0) === fragen.length - 1) {
+        const stP = players.find((p) => p.id === this.duel.studentId) || null;
+        const teP = players.find((p) => p.id === this.duel.teacherId) || null;
+        const stR = stP ? results.find((r) => r.id === stP.id) : null;
+        const teR = teP ? results.find((r) => r.id === teP.id) : null;
+        if (stR && teR) {
+          state.reveal.duel = {
+            points: q && q.typ === "estimate" ? "bis 500" : 200,
+            student: { id: stR.id, name: stR.name, avatar: stR.avatar, correct: stR.correct, points: stR.points },
+            teacher: { id: teR.id, name: teR.name, avatar: teR.avatar, correct: teR.correct, points: teR.points },
+            winner: stR.correct && teR.correct ? "both" : stR.correct ? "student" : teR.correct ? "teacher" : "none"
+          };
+        }
+      }
       return state;
     }
 
@@ -904,6 +973,25 @@ export class Room {
         return { ok: true, data: { changed: false } };
       }
       return fail(409, "Gerade gibt es nichts aufzulösen.");
+    }
+
+    if (path === "/api/reaction") {
+      const emoji = String(b.emoji || "");
+      if (!["🔥", "😂", "👏", "🤯", "❤️"].includes(emoji)) return fail(400, "Diese Reaktion gibt es nicht.");
+      if (this.phase === "lobby") return fail(409, "Reaktionen gehen erst in der Show.");
+      const now = Date.now();
+      let rName = "Show-Leitung", rRole = "host";
+      if (auth.player) { rName = auth.player.name; rRole = auth.player.role; }
+      else {
+        const st = this.getSettings();
+        const seat = st.hostPlays && st.hostPlayerId ? this.players.find((p) => p.id === st.hostPlayerId) || null : null;
+        if (seat) { rName = seat.name; rRole = seat.role; }
+      }
+      this.reactions = (this.reactions || []).filter((r) => now - r.at < 8000);
+      this.reactions.push({ id: ++this.reactionSeq, emoji, name: rName, role: rRole, at: now });
+      if (this.reactions.length > 40) this.reactions = this.reactions.slice(-40);
+      this.touch(now);
+      return { ok: true, data: { ok: true } };
     }
 
     if (path === "/api/next") {

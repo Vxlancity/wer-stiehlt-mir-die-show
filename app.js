@@ -1,6 +1,7 @@
 import { skinSvg as fe, SKIN_COUNT as Je } from "./skins.js";
 import { startTafelShow as Qe } from "./tafel3d.js";
 import { p2pApi as Ge, p2pConnectLive as _e, p2pSetRole as G } from "./p2p.js";
+import { initSound, sfx, playMusic, toggleSound, soundLabel, isSoundOn } from "./sound.js";
 const m = (e) => document.querySelector(e),
   r = (e) =>
     String(e ?? "").replace(
@@ -110,6 +111,12 @@ let j = null,
   ee = 0,
   W = 0;
 const te = new Set();
+let landingDemo = null,
+  landingQuipTimer = 0,
+  landingQuipIdx = 0,
+  lastTickSec = -1,
+  seenReactions = new Set(),
+  lastReactionSfx = 0;
 let ne = !1,
   ae = 0,
   se = 0,
@@ -150,6 +157,342 @@ function ke(e, t) {
   const n =
     location.pathname + "?code=" + encodeURIComponent(e) + (t ? "&host=1" : "");
   history.replaceState(null, "", n);
+}
+const LANDING_DEMO = [
+  { id: "demo-1", name: "Mia", role: "student", avatar: "3", score: 300 },
+  { id: "demo-2", name: "Ben", role: "student", avatar: "7", score: 200 },
+  { id: "demo-3", name: "Lina", role: "student", avatar: "12", score: 100 },
+  { id: "demo-4", name: "Frau Berg", role: "teacher", avatar: "21", score: 300 },
+  { id: "demo-5", name: "Herr Klein", role: "teacher", avatar: "25", score: 200 },
+];
+const LANDING_QUIPS = [
+  "„Die leichten Fünf“ – 5 Fragen, 25 Sekunden, volle Konzentration!",
+  "Duell-Frage! Die Besten aus beiden Teams treten direkt gegeneinander an.",
+  "Lehrer gegen Klasse: Wer holt die Punkte?",
+  "Schätzfrage: 500 Punkte warten auf den besten Riecher.",
+  "Im Finale entscheidet eine Münze, wem die Show gehört.",
+  "Richtig getippt? 100 Punkte – im Duell sogar 200!",
+];
+function updateSoundButton() {
+  const e = m("#soundToggle");
+  e &&
+    ((e.textContent = soundLabel()),
+    e.setAttribute("aria-pressed", String(isSoundOn())),
+    e.classList.toggle("off", !isSoundOn()));
+}
+function unlockAudio() {
+  initSound();
+  updateSoundButton();
+  if (s.state) {
+    syncMusic(s.state);
+    handleReactions(s.state);
+  }
+}
+function startLandingDemo() {
+  if (landingDemo || s.view !== "landing") return;
+  const cv = m("#landingStage");
+  if (cv)
+    try {
+      landingDemo = Qe(cv, LANDING_DEMO, "idle");
+      landingDemo.setScene(
+        {
+          mode: "stage",
+          headline: "Wer stiehlt mir die Show?",
+          subline: "Schüler gegen Lehrer · Live-Quiz",
+          mood: "idle",
+        },
+        LANDING_DEMO,
+      );
+    } catch {
+      landingDemo = null;
+    }
+  const q = m("#landingQuip");
+  q &&
+    ((q.textContent = LANDING_QUIPS[0]),
+    clearInterval(landingQuipTimer),
+    (landingQuipTimer = setInterval(() => {
+      landingQuipIdx = (landingQuipIdx + 1) % LANDING_QUIPS.length;
+      q.classList.remove("swap");
+      void q.offsetWidth;
+      q.textContent = LANDING_QUIPS[landingQuipIdx];
+      q.classList.add("swap");
+    }, 4200)));
+}
+function stopLandingDemo() {
+  clearInterval(landingQuipTimer);
+  landingQuipTimer = 0;
+  if (landingDemo) {
+    try {
+      landingDemo.stop();
+    } catch {}
+    landingDemo = null;
+  }
+}
+function syncMusic(e) {
+  const mode = !e
+    ? ""
+    : s.view === "host" || s.tafelMode === "spectator"
+      ? e.phase === "lobby"
+        ? "lobby"
+        : e.phase === "show"
+          ? "show"
+          : e.phase === "finale"
+            ? "finale"
+            : ""
+      : "";
+  playMusic(mode);
+}
+function reactionBarVisible(e) {
+  return (
+    !!e &&
+    s.view !== "landing" &&
+    !he(e) &&
+    (e.phase === "show" || e.phase === "reveal" || e.phase === "finale")
+  );
+}
+function syncReactionBar() {
+  const bar = m("#reactionBar");
+  bar && bar.classList.toggle("hidden", !reactionBarVisible(s.state));
+}
+function spawnReactionBubble(layer, rx, big) {
+  if (!layer || !rx) return;
+  const b = document.createElement("span");
+  b.className = "reaction-bubble" + (big ? " big" : "");
+  b.style.setProperty("--rx", Math.round(8 + Math.random() * 78) + "%");
+  b.style.setProperty("--rd", (Math.random() * 0.45).toFixed(2) + "s");
+  b.innerHTML =
+    '<span class="rb-emoji">' +
+    rx.emoji +
+    '</span><span class="rb-name">' +
+    r(rx.name) +
+    "</span>";
+  layer.appendChild(b);
+  setTimeout(() => b.remove(), 3900);
+}
+function handleReactions(e) {
+  const list = e && Array.isArray(e.reactions) ? e.reactions : [];
+  if (!list.length) return;
+  const layer = document.getElementById(
+    s.tafelMode === "spectator" ? "tafelReactions" : "reactionLayer",
+  );
+  if (!layer) return;
+  const now = Date.now();
+  let fresh = 0;
+  for (const rx of list) {
+    if (!rx || seenReactions.has(rx.id)) continue;
+    seenReactions.add(rx.id);
+    if (now - (Number(rx.at) || now) > 7000) continue;
+    spawnReactionBubble(layer, rx, s.tafelMode === "spectator");
+    fresh++;
+  }
+  if (fresh && now - lastReactionSfx > 150) {
+    lastReactionSfx = now;
+    sfx("react");
+  }
+}
+function resetShowCues() {
+  seenReactions = new Set();
+  lastTickSec = -1;
+  lastReactionSfx = 0;
+}
+function handleSoundCues(prev, e) {
+  if (!e || s.view === "landing") return;
+  const pPh = prev ? prev.phase : "";
+  if (!prev) {
+    e.phase === "show" && e.show && e.show.duel && sfx("duel");
+  } else if (pPh !== e.phase) {
+    if (e.phase === "show") {
+      sfx("whoosh");
+      lastTickSec = -1;
+    } else if (e.phase === "reveal") sfx("reveal");
+    else if (e.phase === "finale") sfx("duel");
+  } else if (
+    e.phase === "show" &&
+    prev.show &&
+    e.show &&
+    (prev.show.qindex !== e.show.qindex || prev.round !== e.round)
+  ) {
+    sfx(e.show.duel ? "duel" : "whoosh");
+    lastTickSec = -1;
+  } else if (
+    e.phase === "finale" &&
+    e.fin &&
+    prev.fin &&
+    e.fin.step === "decision" &&
+    prev.fin.step !== "decision"
+  ) {
+    sfx("drumroll");
+  }
+  const doneNow =
+    (e.phase === "finale" && e.fin && e.fin.done && e.fin.winner) ||
+    (e.phase === "ended" && e.final && e.final.winner);
+  const doneBefore =
+    prev &&
+    ((prev.phase === "finale" && prev.fin && prev.fin.done && prev.fin.winner) ||
+      (prev.phase === "ended" && prev.final && prev.final.winner));
+  if (doneNow && !doneBefore) {
+    const w = e.phase === "ended" ? e.final.winner : e.fin.winner;
+    sfx(w === "student" ? "win" : "teacher");
+  }
+}
+function pickLine(lines, seed) {
+  return lines[Math.abs(Math.floor(seed)) % lines.length];
+}
+function commentFor(rv) {
+  if (!rv) return "";
+  const results = Array.isArray(rv.results) ? rv.results : [];
+  const seed = (Number(rv.round) || 0) * 17 + (Number(rv.qindex) || 0) * 7 + 3;
+  const students = results.filter((x) => x.role !== "teacher");
+  const teachers = results.filter((x) => x.role === "teacher");
+  const answered = results.filter((x) => x.answer != null);
+  const cS = students.filter((x) => x.correct).length;
+  const cT = teachers.filter((x) => x.correct).length;
+  if (rv.duel) {
+    const d = rv.duel;
+    if (d.winner === "both")
+      return "Duell-Unentschieden! " + d.student.name + " und " + d.teacher.name + " liefern beide ab.";
+    if (d.winner === "student")
+      return "Duell gewonnen! " + d.student.name + " lässt " + d.teacher.name + " stehen – die Klasse jubelt.";
+    if (d.winner === "teacher")
+      return "Duell gewonnen! " + d.teacher.name + " zeigt " + d.student.name + ", wo die Kreide hängt.";
+    return "Duell ohne Sieger! " + d.student.name + " und " + d.teacher.name + " tippen beide daneben.";
+  }
+  if (rv.question && rv.question.typ === "estimate") {
+    if (!answered.length)
+      return pickLine(["Funkstille! Niemand traut sich zu schätzen.", "Keine einzige Zahl – das Studio hält den Atem an."], seed);
+    if (!cS && !cT)
+      return pickLine(["Knapp vorbei ist auch daneben – diesmal gab es keine Punkte.", "Alle haben wild geschätzt. Die Lösung lag woanders."], seed);
+    return pickLine(["Gut geschätzt! Die Zahlen liegen nah an der Lösung.", "Schätzen ist Glückssache – heute mit Punkten."], seed);
+  }
+  if (!answered.length)
+    return pickLine(["Funkstille im Studio! Niemand wollte antworten.", "Der Stift bleibt liegen – keine Antwort eingetippt."], seed);
+  if (!cS && !cT)
+    return pickLine(["Autsch! Die Frage war wohl zu gemein.", "Alle daneben – der Lehrer grinst, die Klasse auch."], seed);
+  if (!cS && cT)
+    return pickLine(["Die Lehrer zeigen, wo der Hammer hängt!", "Lehrer-Punkte! Die Klasse muss aufpassen."], seed);
+  if (cS && !cT)
+    return pickLine(["Die Klasse räumt ab – die Lehrer schauen in die Röhre!", "Schüler-Punkte! Da wird der Lehrer blass."], seed);
+  if (students.length && teachers.length && cS === students.length && cT === teachers.length)
+    return pickLine(["Alle richtig! Die Frage war ein Volltreffer.", "Volle Punktzahl für alle – so mag man das."], seed);
+  return pickLine(["Beide Teams punkten – das Duell bleibt spannend.", "Die Klasse ist wach: richtige Antworten auf beiden Seiten."], seed);
+}
+function commentHtml(rv) {
+  const t = commentFor(rv);
+  return t
+    ? '<div class="show-comment" role="note"><span class="show-comment-mic" aria-hidden="true">🎤</span><div><span class="show-comment-label">Show-Leitung</span><p>' +
+        r(t) +
+        "</p></div></div>"
+    : "";
+}
+function duelShowHtml(d) {
+  if (!d) return "";
+  return (
+    '<div class="duel-banner show" role="note"><div class="duel-tag">⚡ Duell-Frage</div><div class="duel-row">' +
+    '<div class="duel-side student">' +
+    y(d.student.avatar, "student", "sm") +
+    '<div class="duel-side-info"><strong>' +
+    r(d.student.name) +
+    '</strong><small>Team Schüler</small><em id="duelStatusStudent">' +
+    (d.student.answered ? "hat geantwortet ✓" : "tippt noch …") +
+    "</em></div></div>" +
+    '<div class="duel-vs" aria-hidden="true">VS</div>' +
+    '<div class="duel-side teacher">' +
+    y(d.teacher.avatar, "teacher", "sm") +
+    '<div class="duel-side-info"><strong>' +
+    r(d.teacher.name) +
+    '</strong><small>Team Lehrer</small><em id="duelStatusTeacher">' +
+    (d.teacher.answered ? "hat geantwortet ✓" : "tippt noch …") +
+    "</em></div></div></div>" +
+    '<p class="duel-note">Nur die beiden Besten treten an. Richtig = ' +
+    r(String(d.points)) +
+    " Punkte fürs Team.</p></div>"
+  );
+}
+function duelRevealHtml(d) {
+  if (!d) return "";
+  const win =
+    d.winner === "student"
+      ? "Team Schüler holt das Duell!"
+      : d.winner === "teacher"
+        ? "Team Lehrer holt das Duell!"
+        : d.winner === "both"
+          ? "Unentschieden – beide Teams punkten!"
+          : "Kein Team holt das Duell.";
+  const row = (p, role, lbl) =>
+    '<div class="duel-side ' +
+    role +
+    (p.correct ? " ok" : " bad") +
+    '">' +
+    y(p.avatar, role, "sm") +
+    '<div class="duel-side-info"><strong>' +
+    r(p.name) +
+    "</strong><small>" +
+    lbl +
+    " · " +
+    (p.correct ? "+" + p.points + " Punkte" : "leider falsch") +
+    '</small></div><span class="duel-mark" aria-hidden="true">' +
+    (p.correct ? "✓" : "✗") +
+    "</span></div>";
+  return (
+    '<div class="duel-banner reveal ' +
+    d.winner +
+    '"><div class="duel-tag">⚡ Duell-Ergebnis</div><div class="duel-row">' +
+    row(d.student, "student", "Schüler") +
+    '<div class="duel-vs" aria-hidden="true">VS</div>' +
+    row(d.teacher, "teacher", "Lehrer") +
+    '</div><p class="duel-note"><strong>' +
+    r(win) +
+    "</strong></p></div>"
+  );
+}
+function tafelDuelHtml(d, live) {
+  if (!d) return "";
+  const side = (p, role, label) =>
+    '<div class="td-side ' +
+    role +
+    (live ? "" : p.correct ? " ok" : " bad") +
+    '">' +
+    y(p.avatar, role, "sm") +
+    '<div class="td-info"><strong>' +
+    r(p.name) +
+    "</strong><small>" +
+    label +
+    (live ? (p.answered ? " ✓" : " …") : p.correct ? " ✓ +" + p.points : " ✗") +
+    "</small></div></div>";
+  const note = live
+    ? "Nur die beiden Besten treten an · Richtig = " + r(String(d.points)) + " Punkte"
+    : d.winner === "both"
+      ? "Unentschieden – beide Teams punkten!"
+      : d.winner === "student"
+        ? "Team Schüler holt das Duell!"
+        : d.winner === "teacher"
+          ? "Team Lehrer holt das Duell!"
+          : "Kein Team holt das Duell.";
+  return (
+    '<div class="td-tag">⚡ ' +
+    (live ? "Duell-Frage" : "Duell-Ergebnis") +
+    '</div><div class="td-row">' +
+    side(d.student, "student", "Schüler") +
+    '<span class="td-vs">VS</span>' +
+    side(d.teacher, "teacher", "Lehrer") +
+    '</div><div class="td-note">' +
+    note +
+    "</div>"
+  );
+}
+function confettiHtml() {
+  let out = "";
+  const cols = ["#ffd84d", "#b3261e", "#2f5fb3", "#1f7a43", "#ff8a6b"];
+  for (let i = 0; i < 26; i++)
+    out +=
+      '<span style="--x:' +
+      Math.round(Math.random() * 100) +
+      "%;--d:" +
+      (Math.random() * 0.8).toFixed(2) +
+      "s;--c:" +
+      cols[i % 5] +
+      '"></span>';
+  return '<div class="winner-confetti" aria-hidden="true">' + out + "</div>";
 }
 async function x(e, t = {}) {
   try {
@@ -297,7 +640,9 @@ function xe(e) {
     T.classList.remove("hidden"),
     A.classList.toggle("hidden", e !== "host"),
     H.classList.toggle("hidden", e !== "player"),
-    e === "host" ? (H.innerHTML = "") : (A.innerHTML = "");
+    e === "host" ? (H.innerHTML = "") : (A.innerHTML = ""),
+    stopLandingDemo(),
+    syncReactionBar();
 }
 async function Fe(e, t) {
   U(),
@@ -312,6 +657,7 @@ async function Fe(e, t) {
     (s.submitting = !1),
     (s.tafelMode = ""),
     (s.tafelRankSig = ""),
+    resetShowCues(),
     ke(e, !0),
     xe("host"),
     Te(),
@@ -333,6 +679,7 @@ async function Ce(e, t) {
     (s.submitting = !1),
     (s.tafelMode = ""),
     (s.tafelRankSig = ""),
+    resetShowCues(),
     ke(e, !1),
     xe("player"),
     Te(),
@@ -369,6 +716,11 @@ function z(e, t = "info") {
     (R.textContent = ""),
     F(!0),
     history.replaceState(null, "", location.pathname),
+    playMusic(""),
+    resetShowCues(),
+    syncReactionBar(),
+    updateSoundButton(),
+    startLandingDemo(),
     e && v(e, t);
 }
 async function w() {
@@ -432,6 +784,7 @@ function ot(e) {
     (e.show && t.show && e.show.qindex !== t.show.qindex) ||
     (e.fin && t.fin && e.fin.step !== t.fin.step)) &&
     ((s.submitting = !1), clearTimeout(o.fallback)),
+    handleSoundCues(t, e),
     (s.state = e),
     (W = Date.now()),
     (s.finFallbackAt = 0),
@@ -446,6 +799,9 @@ function ot(e) {
     F(!1),
     Q(),
     syncTafel(),
+    handleReactions(e),
+    syncMusic(e),
+    syncReactionBar(),
     E(e),
     B();
 }
@@ -543,6 +899,13 @@ function B() {
     n <= 0 && !o.expired && ht();
 }
 function dt(e, t, n, a) {
+  if (e <= 0 && t > 0 && !o.expired && t <= 5000) {
+    const sec = Math.ceil(t / 1000);
+    if (sec !== lastTickSec) {
+      lastTickSec = sec;
+      sfx("tick");
+    }
+  }
   const c = document.getElementById("showTimerFill"),
     l = document.getElementById("showTimerText");
   if (c) {
@@ -598,14 +961,28 @@ function ct(e, t, n) {
 }
 function E(e) {
   if (e && e.phase === "show" && e.show) {
+    const duel = e.show.duel;
     const t = document.getElementById("answeredCount");
-    t && (t.textContent = e.show.answeredCount);
+    t && (t.textContent = duel ? (duel.student.answered ? 1 : 0) + (duel.teacher.answered ? 1 : 0) : e.show.answeredCount);
     const n = document.getElementById("playerCount");
-    n && (n.textContent = e.show.playerCount);
+    n && (n.textContent = duel ? 2 : e.show.playerCount);
+    if (duel) {
+      const ds = document.getElementById("duelStatusStudent");
+      ds && (ds.textContent = duel.student.answered ? "hat geantwortet ✓" : "tippt noch …");
+      const dte = document.getElementById("duelStatusTeacher");
+      dte && (dte.textContent = duel.teacher.answered ? "hat geantwortet ✓" : "tippt noch …");
+    }
     const a = document.getElementById("submittedCount");
-    a && (a.textContent = e.show.answeredCount);
+    a && (a.textContent = duel ? (duel.student.answered ? 1 : 0) + (duel.teacher.answered ? 1 : 0) : e.show.answeredCount);
     const c = document.getElementById("submittedTotal");
-    c && (c.textContent = e.show.playerCount);
+    c && (c.textContent = duel ? 2 : e.show.playerCount);
+    const tt = e.teams || {};
+    const sV = String((tt.students && tt.students.score) || 0);
+    const tV = String((tt.teachers && tt.teachers.score) || 0);
+    const sEl = document.getElementById("teamScoreStudents");
+    sEl && sEl.textContent !== sV && (sEl.textContent = sV);
+    const tEl = document.getElementById("teamScoreTeachers");
+    tEl && tEl.textContent !== tV && (tEl.textContent = tV);
   }
 }
 function ut() {
@@ -620,7 +997,7 @@ function ht() {
   const e = s.state;
   if (
     !e ||
-    ((o.expired = !0), he(e)) ||
+    ((o.expired = !0), sfx("buzz"), he(e)) ||
     (E(e),
     !(
       e.phase === "show" ||
@@ -695,6 +1072,7 @@ async function ft() {
       body: { code: s.code, token: s.token, answer: u },
     });
     s.submitting = !1;
+    sfx("pop");
     const h = s.state;
     h &&
       (h.phase === "show" && h.show
@@ -765,8 +1143,8 @@ function He(e) {
     const t = e.show;
     return {
       seed: t.round * 5 + t.qindex,
-      kicker: "Runde " + t.roundNo + " von " + t.roundsTotal + " · " + t.titel,
-      title: t.round === 0 ? "Die leichten Fünf" : t.titel,
+      kicker: "Runde " + t.roundNo + " von " + t.roundsTotal + " · " + t.titel + (t.duel ? " · ⚡ Duell-Frage" : ""),
+      title: t.duel ? "Duell!" : t.round === 0 ? "Die leichten Fünf" : t.titel,
       sub:
         "Frage " +
         (t.qindex + 1) +
@@ -1174,12 +1552,28 @@ function ze(e, t) {
   if (!a)
     return '<div class="card"><div class="waiting">Lade Frage …</div></div>';
   const c = a.typ === "estimate",
-    l = n.round === 0 ? "100 Punkte" : c ? "bis 500 Punkte" : "100 Punkte",
+    duel = n.duel || null,
+    l = duel
+      ? "Duell · " + (duel.points === "bis 500" ? "bis 500 Punkte" : duel.points + " Punkte")
+      : n.round === 0
+        ? "100 Punkte"
+        : c
+          ? "bis 500 Punkte"
+          : "100 Punkte",
     hostView = t === "host",
-    asStudent = t === "student" || (hostView && hostIsPlayer(e));
+    asStudent = t === "student" || (hostView && hostIsPlayer(e)),
+    youId = e.you && e.you.id,
+    isDuelist = !duel || (!!youId && (duel.student.id === youId || duel.teacher.id === youId));
   let u = "";
   return (
-    asStudent
+    asStudent && !isDuelist
+      ? (u =
+          '<div class="show-duel-wait"><strong>⚡ Duell-Frage!</strong><p>' +
+          r(duel.student.name) +
+          " gegen " +
+          r(duel.teacher.name) +
+          " – die beiden Besten treten direkt an. Du bist diesmal Zuschauer und kannst mitfiebern.</p></div>")
+      : asStudent
       ? n.myAnswer != null
         ? (u =
             '<div class="show-submitted"><span class="tick" aria-hidden="true">✓</span><div><strong>Antwort abgegeben!</strong><p class="show-myanswer">„' +
@@ -1201,7 +1595,9 @@ button type="submit" id="answerSubmit" class="btn primary show-submit">Antwort s
       : hostView
         ? (u =
             '<p class="hint center">' +
-            "Die Kandidaten und Lehrer tippen ihre Antworten. Danach löst du auf." +
+            (duel
+              ? "Duell-Frage: " + r(duel.student.name) + " gegen " + r(duel.teacher.name) + " antworten. Danach löst du auf."
+              : "Die Kandidaten und Lehrer tippen ihre Antworten. Danach löst du auf.") +
             "</p>")
         : (u =
             '<p class="hint center">' +
@@ -1225,7 +1621,7 @@ button type="submit" id="answerSubmit" class="btn primary show-submit">Antwort s
       (asStudent && e.you.avatar
         ? '<span class="pill ' + J(e.you.role) + '">' + r(e.you.name) + "</span>"
         : "") +
-      "</div>" + teamBarHtml(e) + '<div class="show-q">' +
+      "</div>" + teamBarHtml(e) + duelShowHtml(duel) + '<div class="show-q">' +
       r(a.text) +
       "</div>" +
       (c
@@ -1234,11 +1630,17 @@ rage' +
           (a.einheit ? " in " + r(a.einheit) : "") +
           " – tippe nur die Zahl.</p>"
         : "") +
-      '<div class="show-timer"><div class="show-timer-fill" id="showTimerFill"></div><div class="show-timer-text" id="showTimerText">…</div></div><div class="show-count"><strong id="answeredCount">' +
-      n.answeredCount +
-      '</strong> von <span id="playerCount">' +
-      n.playerCount +
-      "</span> Spieler haben geantwortet</div>" +
+      '<div class="show-timer"><div class="show-timer-fill" id="showTimerFill"></div><div class="show-timer-text" id="showTimerText">…</div></div><div class="show-count">' +
+      (duel
+        ? '⚡ Duell-Frage: <strong id="answeredCount">' +
+          ((duel.student.answered ? 1 : 0) + (duel.teacher.answered ? 1 : 0)) +
+          '</strong> von <span id="playerCount">2</span> Duellisten haben geantwortet'
+        : '<strong id="answeredCount">' +
+          n.answeredCount +
+          '</strong> von <span id="playerCount">' +
+          n.playerCount +
+          "</span> Spieler haben geantwortet") +
+      "</div>" +
       u +
       (hostView
         ? '<button type="button" class="btn primary big" data-action="reveal" id="btnReveal" disabled>Jetzt auflösen</button><p class="hint center">Nach Ablauf der Zeit kannst du auflösen. Es geht auch automatisch.</p>'
@@ -1281,16 +1683,20 @@ function Be(e, t) {
         n.maxPoints +
         " Punkte)"
       : "Niemand hatte die richtige Antwort.",
+    duel = n.duel || null,
     h = n.results
       .map((i) => {
-        const p = i.correct ? "✓" : i.answer == null ? "–" : "✗",
+        const inDuel = !duel || i.id === duel.student.id || i.id === duel.teacher.id,
+          p = duel && !inDuel ? "–" : i.correct ? "✓" : i.answer == null ? "–" : "✗",
           g =
-            i.answer == null
-              ? '<span class="muted">keine Antwort</span>'
-              : r(i.answer),
-          q = n.winners.includes(i.id)
-            ? ' <span class="pill">Beste</span>'
-            : "",
+            duel && !inDuel
+              ? '<span class="muted">nicht im Duell</span>'
+              : i.answer == null
+                ? '<span class="muted">keine Antwort</span>'
+                : r(i.answer),
+          q =
+            (duel && inDuel ? ' <span class="pill duel-pill">Duell</span>' : "") +
+            (n.winners.includes(i.id) && inDuel ? ' <span class="pill">Beste</span>' : ""),
           role = i.role === "teacher" ? "teacher" : "student";
         return (
           '<li class="res-row ' +
@@ -1337,9 +1743,11 @@ function Be(e, t) {
       " · Auflösung</span></div>" +
       teamBarHtml(e) +
       (a ? '<div class="show-qsmall">' + r(a.text) + "</div>" : "") +
+      duelRevealHtml(duel) +
       '<div class="show-sol"><span>Richtige Antwort</span><strong>' +
       r(n.solution) +
       "</strong></div>" +
+      commentHtml(n) +
       l +
       (c
         ? '<p class="hint center">Schätzfrage: 500 / 400 / 250 Punk\
@@ -1526,7 +1934,8 @@ wort kommt)</button><p class="hint center">Der Herausforderer hat 20 Sekunden Ze
         ? c + " stiehlt den Lehrern die Show!"
         : l + " verteidigt die Show!";
     i =
-      '<div class="show-winner ' +
+      confettiHtml() +
+      '<div class="show-winner celebrate ' +
       (n.winner === "student" ? "win" : "lose") +
       '"><p class="show-winner-kicker\
 ">Finale entschieden</p><h2>' +
@@ -1643,7 +2052,9 @@ function qe(e, t) {
         ? '<button type="button" class="btn primary big" data-action="reset">Nochmal spielen</button><div class="row-gap center"><button type="button" class="btn ghost small" data-action="close">Raum schließen</button></div>'
         : '<div class="waiting small">Warte auf den Host … er kann eine neue Show starten.</div>';
   return (
-    '<section class="card show-stage"><div class="show-winner ' +
+    '<section class="card show-stage">' +
+    confettiHtml() +
+    '<div class="show-winner celebrate ' +
     (l ? "win" : "lose") +
     '">' +
     y(l ? a.avatar : c.avatar, l ? "student" : "teacher", "xl") +
@@ -1753,7 +2164,6 @@ function yt(e) {
       n.myAnswer != null ? 1 : 0,
       n.myAnswer || "",
       n.question ? n.question.text : "",
-      teamKey(e),
     ].join("|");
   }
   if (e.phase === "reveal") {
@@ -1789,7 +2199,6 @@ function kt(e) {
       n.roundStartedAt,
       t.role,
       n.myAnswer != null ? 1 : 0,
-      teamKey(e),
     ].join("|");
   }
   if (e.phase === "reveal") {
@@ -1974,14 +2383,14 @@ function he(e) {
 function tafelHTML() {
   return (
     '<div class="tafel-slide tafel-spectator"><div class="tafel-spectator-show"><div class="tafel-spectator-head"><div class="tafel-head-row"><h2 id="tafelShowTitle" class="tafel-title" role="heading" aria-level="2">Auf der Bühne</h2><span class="tafel-tag">Live-Tafel</span></div><p id="tafelLiveStatus" class="tafel-live-status" aria-live="off"></p></div>' +
-    '<div class="tafel-show-stage"><canvas id="tafel3d" class="tafel-3d" role="img" aria-label="Pixel-Art-Show in 3D mit allen Figuren auf der Bühne"></canvas><span class="tafel-3d-badge">3D-Kamera · Live</span><div id="tafelEinlauf" class="tafel-einlauf hidden" aria-live="polite"></div>' +
+    '<div class="tafel-show-stage"><canvas id="tafel3d" class="tafel-3d" role="img" aria-label="Pixel-Art-Show in 3D mit allen Figuren auf der Bühne"></canvas><span class="tafel-3d-badge">3D-Kamera · Live</span><div id="tafelEinlauf" class="tafel-einlauf hidden" aria-live="polite"></div><div id="tafelDuel" class="tafel-duel hidden" aria-live="off"></div><div id="tafelComment" class="tafel-comment hidden" aria-live="off"></div><div id="tafelReactions" class="tafel-reactions-layer" aria-hidden="true"></div>' +
     '<div id="tafelHud" class="tafel-hud"><div class="tafel-hud-top"><span id="tafelHudRound" class="tafel-hud-pill tafel-hud-round"></span><span id="tafelHudCat" class="tafel-hud-pill tafel-hud-cat"></span><span id="tafelHudDots" class="tafel-hud-dots" aria-hidden="true"></span><span id="tafelHudQLabel" class="tafel-hud-pill tafel-hud-qlabel"></span></div><div id="tafelHudQ" class="tafel-hud-headline"></div><div class="tafel-hud-timer"><div class="tafel-timer-track"><div id="showTimerFill" class="show-timer-fill tafel-timer-fill"></div><span id="showTimerText" class="show-timer-text tafel-timer-text">…</span></div><div class="tafel-hud-count"><strong id="answeredCount">0</strong><span class="sep">/</span><span id="playerCount">0</span><span class="tafel-hud-count-label">haben geantwortet</span></div></div></div>' +
     '<div id="tafelChamp" class="tafel-champ hidden" aria-live="off"></div>' +
     '<div id="tafelQuestion" class="tafel-qcard hidden"><p id="tafelQKicker" class="tafel-q-kicker"></p><p id="tafelQText" class="tafel-q-text"></p><p id="tafelQSol" class="tafel-q-sol hidden"></p><div id="tafelReveal" class="tafel-reveal hidden"></div><p id="tafelQNote" class="tafel-q-note hidden"></p></div>' +
     '<div id="tafelFinale" class="tafel-finale hidden"><div class="tafel-finale-side"><span class="tafel-finale-role">Herausforderer</span><strong id="tafelFinChrName" class="tafel-finale-name"></strong><span id="tafelFinChrPts" class="tafel-finale-pts">0</span></div><div class="tafel-finale-mid">:</div><div class="tafel-finale-side teacher"><span class="tafel-finale-role">Lehrer</span><strong id="tafelFinModName" class="tafel-finale-name"></strong><span id="tafelFinModPts" class="tafel-finale-pts">0</span></div><p id="tafelFinMeta" class="tafel-fin-meta"></p></div>' +
     '<p class="tafel-empty-p tafel-empty-overlay hidden">Noch keine Charaktere im Studio. Sobald jemand beitritt, treten hier alle auf.</p><div class="tafel-shade" aria-hidden="true"></div></div>' +
     '<p id="tafelAnnounce" class="sr-only" aria-live="polite" aria-atomic="true"></p></div>' +
-    '<aside class="tafel-spectator-side" aria-label="Spielstand und Rangliste"><div class="tafel-spectator-side-head"><div id="tafelTeamBoard" class="tafel-team-board"><div class="tafel-team-side students"><span class="tafel-team-label">Schüler</span><strong id="tafelTeamStudents">0</strong></div><span class="tafel-team-vs" aria-hidden="true">:</span><div class="tafel-team-side teachers"><span class="tafel-team-label">Lehrer</span><strong id="tafelTeamTeachers">0</strong></div></div><h3>Rangliste <small>Schüler &amp; Lehrer</small></h3><p id="tafelModLine" class="tafel-mod-line"></p></div><div id="tafelRankLive" class="tafel-rank-live" role="region" aria-label="Live-Rangliste von Schülern und Lehrern" tabindex="0"></div></aside></div>'
+    '<aside class="tafel-spectator-side" aria-label="Spielstand und Rangliste"><div class="tafel-spectator-side-head"><div id="tafelTeamBoard" class="tafel-team-board"><div class="tafel-team-side students"><span class="tafel-team-label">Schüler</span><strong id="tafelTeamStudents">0</strong></div><span class="tafel-team-vs" aria-hidden="true">:</span><div class="tafel-team-side teachers"><span class="tafel-team-label">Lehrer</span><strong id="tafelTeamTeachers">0</strong></div></div><h3>Rangliste <small>Schüler &amp; Lehrer</small></h3><p id="tafelModLine" class="tafel-mod-line"></p></div><div id="tafelRankLive" class="tafel-rank-live" role="region" aria-label="Live-Rangliste von Schülern und Lehrern" tabindex="0"></div><div class="tafel-reaction-bar" role="group" aria-label="Reaktion senden"><span class="trb-label">Reaktion</span><button type="button" class="trb-btn" data-action="reaction" data-emoji="🔥" aria-label="Feuer">🔥</button><button type="button" class="trb-btn" data-action="reaction" data-emoji="😂" aria-label="Lachen">😂</button><button type="button" class="trb-btn" data-action="reaction" data-emoji="👏" aria-label="Applaus">👏</button><button type="button" class="trb-btn" data-action="reaction" data-emoji="🤯" aria-label="Krasses">🤯</button><button type="button" class="trb-btn" data-action="reaction" data-emoji="❤️" aria-label="Herz">❤️</button></div></aside></div>'
   );
 }
 function setTafelText(id, text) {
@@ -2130,8 +2539,8 @@ function tafelDomSig(e) {
   const sh = e.show, rv = e.reveal, fin = e.fin, f = e.final, people = stagePeople(e);
   return [
     e.phase, e.round, e.qindex,
-    sh && e.phase === "show" ? [namesScreenOn(e) ? 1 : 0, showStartsIn(e) > 0 ? 1 : 0, namesTick(e), sh.answeredCount, sh.playerCount, sh.question ? sh.question.text : ""].join("~") : "",
-    rv && e.phase === "reveal" ? [rv.round, rv.qindex, rv.solution, (rv.winners || []).join(","), rv.maxPoints].join("~") : "",
+    sh && e.phase === "show" ? [namesScreenOn(e) ? 1 : 0, showStartsIn(e) > 0 ? 1 : 0, namesTick(e), sh.answeredCount, sh.playerCount, sh.question ? sh.question.text : "", sh.duel ? (sh.duel.student.answered ? 1 : 0) + "" + (sh.duel.teacher.answered ? 1 : 0) + sh.duel.student.name + "|" + sh.duel.teacher.name : ""].join("~") : "",
+    rv && e.phase === "reveal" ? [rv.round, rv.qindex, rv.solution, (rv.winners || []).join(","), rv.maxPoints, rv.duel ? rv.duel.winner : ""].join("~") : "",
     fin && e.phase === "finale" ? [fin.q, fin.step, fin.points.student, fin.points.teacher, fin.coins, fin.done ? 1 : 0, fin.winner || "", fin.myAnswer || "", fin.lastReveal ? fin.lastReveal.qIndex : "x"].join("~") : "",
     f ? [f.winner, f.points.student, f.points.teacher, f.coins].join("~") : "",
     people.map((p) => [p.id, p.name, p.role, p.avatar, p.score].join(":")).join(","),
@@ -2140,6 +2549,7 @@ function tafelDomSig(e) {
     teamKey(e),
     (e.players || []).filter((p) => p.role === "spectator").map((p) => [p.id, p.name, p.avatar].join(":")).join(","),
     e.moderator ? e.moderator.name : "",
+    (e.reactions || []).map((x) => x.id).join(","),
   ].join("|");
 }
 function tafelTick(e) {
@@ -2204,6 +2614,7 @@ function updateTafel(e, force) {
   let qVisible = !1, qKicker = "", qText = "", qSol = "", solVisible = !1, revealRows = "", qNote = "", noteVisible = !1;
   let finVisible = !1, chrName = "Herausforderer", chrPts = 0, modName = "Lehrer", modPts = 0, finMeta = "";
   let champVisible = !1, champClass = "", champHtml = "", announce = "";
+  let duelVisible = !1, duelHtml = "", commentText = "", commentVisible = !1;
   const dotsFor = (total, current, allDone) => {
     let out = "";
     for (let i = 0; i < total; i++) out += '<span class="dot' + (allDone || i < current ? " done" : "") + (!allDone && i === current ? " current" : "") + '"></span>';
@@ -2240,6 +2651,11 @@ function updateTafel(e, force) {
         announce = "Frage " + (a.qindex + 1) + " von " + a.qTotal + ": " + q.text;
       }
     }
+    if (a.duel) {
+      duelVisible = !0;
+      duelHtml = tafelDuelHtml(a.duel, !0);
+      hudQ = "⚡ Duell-Frage · " + a.duel.student.name + " gegen " + a.duel.teacher.name;
+    }
   } else if (e.phase === "reveal" && e.reveal) {
     const a = e.reveal, q = a.question, pod = a.next && !a.next.hasMoreInRound;
     roundText = "Runde " + a.roundNo + " / " + a.roundsTotal;
@@ -2268,6 +2684,12 @@ function updateTafel(e, force) {
       noteVisible = !0;
     }
     announce = "Auflösung. Richtige Antwort: " + a.solution + ". " + (winners.length ? "Beste: " + winners.join(", ") : "Niemand hatte die richtige Antwort.") + (pod ? " Podium nach Runde " + a.roundNo + "." : "");
+    if (a.duel) {
+      duelVisible = !0;
+      duelHtml = tafelDuelHtml(a.duel, !1);
+    }
+    commentText = commentFor(a) || "";
+    commentVisible = !!commentText;
   } else if (e.phase === "finale" && e.fin) {
     const f = e.fin, q = f.question, d = f.lastReveal, step = f.step;
     roundText = "Finale";
@@ -2397,6 +2819,26 @@ function updateTafel(e, force) {
       champEl.className = "tafel-champ hidden";
     }
   }
+  const duelEl = document.getElementById("tafelDuel");
+  if (duelEl) {
+    if (duelVisible && duelHtml) {
+      duelEl.innerHTML !== duelHtml && (duelEl.innerHTML = duelHtml);
+      duelEl.classList.remove("hidden");
+    } else {
+      duelEl.innerHTML && (duelEl.innerHTML = "");
+      duelEl.classList.add("hidden");
+    }
+  }
+  const commentEl = document.getElementById("tafelComment");
+  if (commentEl) {
+    if (commentVisible && commentText) {
+      commentEl.textContent !== commentText && (commentEl.textContent = "🎤 " + commentText);
+      commentEl.classList.remove("hidden");
+    } else {
+      commentEl.textContent !== "" && (commentEl.textContent = "");
+      commentEl.classList.add("hidden");
+    }
+  }
   setTafelText("tafelShowTitle", showTitle);
   setTafelText("tafelLiveStatus", tafelStatusText(e));
   const modLine = document.getElementById("tafelModLine");
@@ -2448,6 +2890,7 @@ function syncTafel() {
     s.tafelDotsHtml = "";
     s.tafelAnnounce = "";
     s.tafelSeen = new Set((e.players || []).filter((p) => p && p.id).map((p) => p.id));
+    seenReactions = new Set();
     je();
     S.innerHTML = tafelHTML();
     S.classList.remove("tafel-anim");
@@ -2528,6 +2971,11 @@ async function Dt(e, t) {
     }
     if (e === "tafel-fs") {
       xt();
+      return;
+    }
+    if (e === "reaction") {
+      sfx("pop");
+      await b("/api/reaction", { emoji: t.emoji }, "reaction");
       return;
     }
     if (e === "hostplay") {
@@ -2620,6 +3068,42 @@ async function Dt(e, t) {
     }
   }
 }
+const soundBtn = m("#soundToggle");
+soundBtn &&
+  soundBtn.addEventListener("click", () => {
+    initSound();
+    toggleSound();
+    updateSoundButton();
+    if (isSoundOn()) sfx("click");
+  });
+const heroStartBtn = m("#btnHeroStart");
+heroStartBtn &&
+  heroStartBtn.addEventListener("click", () => {
+    sfx("click");
+    const c = m("#btnCreate");
+    c &&
+      (c.scrollIntoView({ behavior: "smooth", block: "center" }),
+      setTimeout(() => {
+        try {
+          c.focus({ preventScroll: true });
+        } catch {}
+      }, 350));
+  });
+const heroJoinBtn = m("#btnHeroJoin");
+heroJoinBtn &&
+  heroJoinBtn.addEventListener("click", () => {
+    sfx("click");
+    const c = m("#joinCode");
+    c &&
+      (c.scrollIntoView({ behavior: "smooth", block: "center" }),
+      setTimeout(() => {
+        try {
+          c.focus({ preventScroll: true });
+        } catch {}
+      }, 350));
+  });
+document.addEventListener("pointerdown", unlockAudio, { passive: true });
+document.addEventListener("keydown", unlockAudio);
 document.addEventListener("click", (e) => {
   const t = e.target.closest("[data-action]");
   !t || t.disabled || Dt(t.dataset.action, t.dataset);
@@ -2723,6 +3207,8 @@ function Rt() {
   (W = Date.now()), w();
 }
 async function zt() {
+  updateSoundButton();
+  startLandingDemo();
   const e = new URLSearchParams(location.search),
     t = (e.get("code") || "").trim().toUpperCase(),
     n = e.get("host") === "1";
